@@ -1,0 +1,55 @@
+{
+  "mode": "runtime",
+  "duration_ms": 150.0,
+  "n_neurons": 138639,
+  "n_connections": 15091983,
+  "load_data_s": 0.20053412499873957,
+  "build_s": 1.0144732079988898,
+  "build_breakdown_s": {
+    "construct_s": 0.4937705829997867
+  },
+  "stimuli": {
+    "olfactory50": {
+      "n_inputs": 50,
+      "rate_hz": 150.0,
+      "runs": [
+        {
+          "wall_s": 0.6930693329995847,
+          "n_spikes": 60940,
+          "n_active": 8035
+        },
+        {
+          "wall_s": 0.5524187079990952,
+          "n_spikes": 59957,
+          "n_active": 8056
+        },
+        {
+          "wall_s": 0.514030874999662,
+          "n_spikes": 59866,
+          "n_active": 8015
+        }
+      ]
+    },
+    "sugar": {
+      "n_inputs": 20,
+      "rate_hz": 150.0,
+      "runs": [
+        {
+          "wall_s": 0.43220779199873505,
+          "n_spikes": 1891,
+          "n_active": 307
+        },
+        {
+          "wall_s": 0.4293824169999425,
+          "n_spikes": 1620,
+          "n_active": 287
+        },
+        {
+          "wall_s": 0.43016020899995056,
+          "n_spikes": 1857,
+          "n_active": 320
+        }
+      ]
+    }
+  }
+}

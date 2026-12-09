@@ -1,0 +1,162 @@
+[
+  {
+    "root_id": 720575940622695448,
+    "spikes": 20,
+    "rate_hz": 133.3,
+    "cell_type": "CB0248",
+    "super_class": "central",
+    "side": "right"
+  },
+  {
+    "root_id": 720575940627383685,
+    "spikes": 19,
+    "rate_hz": 126.7,
+    "cell_type": "CB0248",
+    "super_class": "central",
+    "side": "left"
+  },
+  {
+    "root_id": 720575940629888530,
+    "spikes": 19,
+    "rate_hz": 126.7,
+    "cell_type": "CB0192",
+    "super_class": "central",
+    "side": "left"
+  },
+  {
+    "root_id": 720575940640589171,
+    "spikes": 16,
+    "rate_hz": 106.7,
+    "cell_type": "DNge031",
+    "super_class": "descending",
+    "side": "left"
+  },
+  {
+    "root_id": 720575940618165019,
+    "spikes": 16,
+    "rate_hz": 106.7,
+    "cell_type": "CB0700",
+    "super_class": "motor",
+    "side": "left"
+  },
+  {
+    "root_id": 720575940619973712,
+    "spikes": 15,
+    "rate_hz": 100.0,
+    "cell_type": "CB0118",
+    "super_class": "central",
+    "side": "left"
+  },
+  {
+    "root_id": 720575940629778554,
+    "spikes": 14,
+    "rate_hz": 93.3,
+    "cell_type": "MNx01",
+    "super_class": "motor",
+    "side": "right"
+  },
+  {
+    "root_id": 720575940652580086,
+    "spikes": 14,
+    "rate_hz": 93.3,
+    "cell_type": "CB0020",
+    "super_class": "central",
+    "side": "left"
+  },
+  {
+    "root_id": 720575940632648612,
+    "spikes": 14,
+    "rate_hz": 93.3,
+    "cell_type": "CB0008",
+    "super_class": "central",
+    "side": "left"
+  },
+  {
+    "root_id": 720575940638103349,
+    "spikes": 14,
+    "rate_hz": 93.3,
+    "cell_type": "CB0499",
+    "super_class": "central",
+    "side": "left"
+  },
+  {
+    "root_id": 720575940626191306,
+    "spikes": 14,
+    "rate_hz": 93.3,
+    "cell_type": "CB0445",
+    "super_class": "central",
+    "side": "left"
+  },
+  {
+    "root_id": 720575940630868793,
+    "spikes": 13,
+    "rate_hz": 86.7,
+    "cell_type": "CB0700",
+    "super_class": "motor",
+    "side": "right"
+  },
+  {
+    "root_id": 720575940620874757,
+    "spikes": 13,
+    "rate_hz": 86.7,
+    "cell_type": "CB0616",
+    "super_class": "central",
+    "side": "left"
+  },
+  {
+    "root_id": 720575940615671106,
+    "spikes": 12,
+    "rate_hz": 80.0,
+    "cell_type": "DNge059",
+    "super_class": "descending",
+    "side": "left"
+  },
+  {
+    "root_id": 720575940660219265,
+    "spikes": 12,
+    "rate_hz": 80.0,
+    "cell_type": "CB0701",
+    "super_class": "motor",
+    "side": "right"
+  },
+  {
+    "root_id": 720575940633277209,
+    "spikes": 12,
+    "rate_hz": 80.0,
+    "cell_type": "CB0118",
+    "super_class": "central",
+    "side": "right"
+  },
+  {
+    "root_id": 720575940619877396,
+    "spikes": 12,
+    "rate_hz": 80.0,
+    "cell_type": "DNge059",
+    "super_class": "descending",
+    "side": "right"
+  },
+  {
+    "root_id": 720575940625045180,
+    "spikes": 11,
+    "rate_hz": 73.3,
+    "cell_type": "CB0910",
+    "super_class": "central",
+    "side": "right"
+  },
+  {
+    "root_id": 720575940612906518,
+    "spikes": 11,
+    "rate_hz": 73.3,
+    "cell_type": "CB0480",
+    "super_class": "central",
+    "side": "right"
+  },
+  {
+    "root_id": 720575940639285949,
+    "spikes": 11,
+    "rate_hz": 73.3,
+    "cell_type": "CB0480",
+    "super_class": "central",
+    "side": "left"
+  }
+]
