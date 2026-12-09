@@ -30,6 +30,7 @@ class ConnectomeFlyModel:
 
     def __init__(self, policy=None) -> None:
         self._policy = policy
+        self._atlas = None
         self._init_lock = threading.Lock()
 
     @property
@@ -37,9 +38,23 @@ class ConnectomeFlyModel:
         if self._policy is None:
             with self._init_lock:
                 if self._policy is None:
+                    from brain.atlas import AtlasMap
                     from brain.policy import ConnectomePolicy
-                    self._policy = ConnectomePolicy()
+                    pol = ConnectomePolicy()
+                    self._atlas = AtlasMap(pol.conn)
+                    self._policy = pol
         return self._policy
+
+    @staticmethod
+    def prepare_main_thread() -> None:
+        """Import Brian2 on the main thread. Its import installs a SIGINT handler,
+        which Python only allows there; FastAPI runs requests (and our warm-up)
+        in worker threads, where a first import would crash."""
+        import brian2  # noqa: F401
+
+    def warm_up(self) -> None:
+        """Build the brain now (a few seconds) instead of on the first move."""
+        _ = self.policy
 
     def predict(self, board: Sequence[Sequence[int]], player: int = FLY,
                 seed: Optional[int] = None) -> PolicyOutput:
@@ -53,5 +68,11 @@ class ConnectomeFlyModel:
             sim_time_ms=int(round(d.result.duration_ms)),
         )
         scores = list(d.scores) + [0.0] * (COLS - len(d.scores))
+        brain = None
+        if self._atlas is not None:
+            pol = self.policy
+            driven = pol.encoder.driven(board, player)
+            brain = self._atlas.activity(d.result.spike_i, d.result.spike_t_ms, driven,
+                                         d.result.duration_ms)
         return PolicyOutput(column=int(d.column), scores=scores[:COLS], activity=activity,
-                            model=self.name, notes=NOTES)
+                            model=self.name, notes=NOTES, brain_activity=brain)

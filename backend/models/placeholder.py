@@ -15,7 +15,8 @@ from __future__ import annotations
 
 import random
 from dataclasses import asdict, dataclass, field
-from typing import Dict, List, Optional, Protocol, Sequence, runtime_checkable
+import os
+from typing import Any, Dict, List, Optional, Protocol, Sequence, runtime_checkable
 
 from game.bot import HeuristicFlyBot
 from game.logic import COLS, FLY, count_pieces, get_legal_moves
@@ -52,6 +53,9 @@ class PolicyOutput:
             "does not come from a connectome simulation."
         )
     )
+    #: Optional per-neuron spike summary for the brain panel (connectome models
+    #: only; see ``brain.atlas.AtlasMap.activity``). ``None`` for the placeholder.
+    brain_activity: Optional[Dict[str, Any]] = None
 
 
 @runtime_checkable
@@ -142,14 +146,31 @@ class PlaceholderFlyModel:
 
 _MODEL: Optional[FlyModel] = None
 
+#: FLY_MODEL values and what they select. The default stays the placeholder.
+FLY_MODELS = ("placeholder", "connectome", "connectome-shuffled", "connectome-trained")
+
+
+def selected_model_name() -> str:
+    name = os.getenv("FLY_MODEL", "placeholder").strip().lower() or "placeholder"
+    if name not in FLY_MODELS:
+        raise ValueError(f"FLY_MODEL={name!r}; expected one of {', '.join(FLY_MODELS)}")
+    return name
+
+
+def build_fly_model(name: str) -> FlyModel:
+    if name == "placeholder":
+        return PlaceholderFlyModel()
+    if name == "connectome":
+        from models.connectome import ConnectomeFlyModel  # heavy deps only when asked for
+        return ConnectomeFlyModel()
+    raise NotImplementedError(
+        f"FLY_MODEL={name} is not built yet (connectome-shuffled arrives in M5, "
+        "connectome-trained in M6)")
+
 
 def get_fly_model() -> FlyModel:
-    """Return the process-wide fly model.
-
-    Swap the constructor here (or wire an env var) to promote a trained
-    connectome model into the app.
-    """
+    """Return the process-wide fly model, chosen by the ``FLY_MODEL`` env var."""
     global _MODEL
     if _MODEL is None:
-        _MODEL = PlaceholderFlyModel()
+        _MODEL = build_fly_model(selected_model_name())
     return _MODEL

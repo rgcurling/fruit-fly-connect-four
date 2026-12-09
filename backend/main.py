@@ -7,8 +7,11 @@ the current fly model, and shape the response. All game intelligence lives in
 
 from __future__ import annotations
 
+import logging
 import os
-from typing import Dict, List
+import threading
+from contextlib import asynccontextmanager
+from typing import Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,15 +28,34 @@ from game.logic import (
 )
 from models.placeholder import get_fly_model
 
-API_VERSION = "0.1.0"
+API_VERSION = "0.2.0"
+
+log = logging.getLogger("fly")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Choose the model at startup (fails fast on a bad FLY_MODEL) and warm the
+    connectome model in the background so the first move is not slow."""
+    model = get_fly_model()
+    prepare = getattr(model, "prepare_main_thread", None)
+    if prepare is not None:
+        prepare()
+    warm = getattr(model, "warm_up", None)
+    if warm is not None:
+        threading.Thread(target=warm, name="fly-warm-up", daemon=True).start()
+        log.info("warming up %s in the background", getattr(model, "name", model))
+    yield
+
 
 app = FastAPI(
+    lifespan=lifespan,
     title="Connect Four vs. a Fruit Fly",
     version=API_VERSION,
     description=(
-        "Move selection for the fruit-fly opponent. The current policy is a "
-        "placeholder heuristic; the response schema is fixed so a "
-        "connectome-derived model can replace it without a client change."
+        "Move selection for the fruit-fly opponent. FLY_MODEL picks the policy: "
+        "'placeholder' (hand-written heuristic, synthetic telemetry; the default) or "
+        "'connectome' (whole-brain spiking simulation of the FlyWire v783 connectome)."
     ),
 )
 
@@ -55,12 +77,29 @@ app.add_middleware(
 
 
 class Activity(BaseModel):
-    """Telemetry for one fly "thought". Synthetic in this release."""
+    """Telemetry for one fly "thought". Synthetic for the placeholder model,
+    counted from the simulation for the connectome model (see ``model``)."""
 
     neurons_fired: int = Field(..., ge=0, examples=[2418])
     spikes: int = Field(..., ge=0, examples=[9821])
     motor_spikes: int = Field(..., ge=0, examples=[412])
     sim_time_ms: int = Field(..., ge=0, examples=[184])
+
+
+class BrainActivity(BaseModel):
+    """Which displayed neurons fired, for the brain panel (connectome models only).
+
+    Indices refer to the static atlas served by the frontend
+    (``/brain/atlas.json``, id given in ``atlas``): 10,000 of the 138,639 neurons.
+    """
+
+    atlas: str
+    sim_time_ms: float
+    neurons: List[int] = Field(..., description="Atlas indices of neurons that spiked.")
+    spike_counts: List[int]
+    first_spike_ms: List[float]
+    last_spike_ms: List[float]
+    driven: List[int] = Field(..., description="Atlas indices the board stimulated.")
 
 
 class MoveRequest(BaseModel):
@@ -78,6 +117,8 @@ class MoveResponse(BaseModel):
     activity: Activity
     model: str = Field(..., description="Identifier of the policy that moved.")
     notes: str = Field(..., description="Human-readable caveat about the policy.")
+    brain_activity: Optional[BrainActivity] = Field(
+        None, description="Per-neuron spike summary; null for the placeholder model.")
 
 
 class BoardState(BaseModel):
@@ -151,4 +192,5 @@ def move(request: MoveRequest) -> MoveResponse:
         activity=Activity(**result.activity.to_dict()),
         model=result.model,
         notes=result.notes,
+        brain_activity=result.brain_activity,
     )
