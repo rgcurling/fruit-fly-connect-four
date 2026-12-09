@@ -88,6 +88,20 @@ def load_annotations() -> pd.DataFrame:
     return ann.drop_duplicates("root_id").set_index("root_id")
 
 
+VOXEL_NM = np.array([4.0, 4.0, 40.0])  # FlyWire position voxel size (x, y, z)
+
+
+@lru_cache(maxsize=1)
+def load_positions() -> pd.DataFrame:
+    """One representative point per neuron (``pos_x/y/z``, voxels; x VOXEL_NM for nm).
+
+    Always present, unlike ``soma_*`` (photoreceptors, for one, have no soma in the volume).
+    """
+    pos = pd.read_csv(ANNOTATIONS, sep="\t", usecols=["root_id", "pos_x", "pos_y", "pos_z"],
+                      low_memory=False)
+    return pos.drop_duplicates("root_id").set_index("root_id")
+
+
 def label(ann: pd.DataFrame, root_id: int) -> str:
     """Human-readable name: cell type if known, else class, else super class."""
     if root_id not in ann.index:

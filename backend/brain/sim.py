@@ -90,6 +90,7 @@ class BrainSim:
         build_dir: Optional[Path] = None,
         seed: Optional[int] = 0,
         dt_ms: float = 0.1,
+        input_refractory_ms: float = 0.0,
     ) -> None:
         import brian2 as b2
         from brian2 import Hz, ms, mV
@@ -125,11 +126,11 @@ class BrainSim:
         )
         neu.v = p["v_0"] * mV
         neu.g = 0 * mV
-        # As in the reference: no refractoriness for driven neurons. Assigned as a
-        # full array because indexed assignment with an index array crashes in
-        # Brian2 2.11 cpp_standalone (variableview_set_with_index_array).
+        # The reference sets refractory 0 for driven neurons (input_refractory_ms=0).
+        # Assigned as a full array because indexed assignment with an index array
+        # crashes in Brian2 2.11 cpp_standalone (variableview_set_with_index_array).
         rfc = np.full(self.n_neurons, p["t_rfc"])
-        rfc[self.input_idx] = 0.0
+        rfc[self.input_idx] = input_refractory_ms
         neu.rfc = rfc * ms
 
         syn = b2.Synapses(neu, neu, "w : volt", on_pre="g += w",
@@ -155,8 +156,12 @@ class BrainSim:
         else:
             self.net.store("init")
 
-    def run(self, rates_hz: Sequence[float] | float) -> SimResult:
-        """Simulate ``duration_ms`` with the given Poisson rate per input neuron."""
+    def run(self, rates_hz: Sequence[float] | float, seed: Optional[int] = None) -> SimResult:
+        """Simulate ``duration_ms`` with the given Poisson rate per input neuron.
+
+        ``seed`` (runtime mode) makes the Poisson input, and so the whole run,
+        reproducible: same rates + same seed = identical spikes.
+        """
         from brian2 import Hz, ms
 
         rate_values = np.broadcast_to(np.asarray(rates_hz, dtype=float), (len(self.input_idx),)).copy()
@@ -165,6 +170,8 @@ class BrainSim:
             self.b2.device.run(run_args={self.poi.rates: rate_values * Hz})
         else:
             self.net.restore("init")
+            if seed is not None:
+                self.b2.seed(seed)
             self.poi.rates = rate_values * Hz
             self.net.run(self.duration_ms * ms)
         spike_i = np.asarray(self.mon.i[:], dtype=np.int32)
