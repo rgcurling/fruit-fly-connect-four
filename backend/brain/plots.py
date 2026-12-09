@@ -84,3 +84,70 @@ def raster(spikes: dict, conn, ann, path: Path, stimulus: str = "") -> Path:
     fig.savefig(path, facecolor=SURFACE)
     plt.close(fig)
     return path
+
+
+# --- M2: activity on real neuron positions -----------------------------------
+
+PIECE = {0: "#ffffff", 1: "#eda100", -1: "#e34948"}  # empty, human (yellow), fly (red): the app's piece colours
+ENCODER_TITLES = {"pn": "Smell encoder (olfactory projection neurons)",
+                  "visual": "Vision encoder (R1-6 photoreceptors, brightness)",
+                  "vpn-channels": "Vision encoder (visual projection neurons, feature channels)",
+                  "vpn-brightness": "Vision encoder (visual projection neurons, brightness)"}
+
+
+def _draw_board(ax, board):
+    from matplotlib.patches import Circle, FancyBboxPatch
+
+    ax.set_xlim(-0.6, 6.6); ax.set_ylim(5.6, -0.6); ax.set_aspect("equal"); ax.axis("off")
+    ax.add_patch(FancyBboxPatch((-0.5, -0.5), 7, 6, boxstyle="round,pad=0.05,rounding_size=0.3",
+                                fc="#2a4a7a", ec="none"))
+    for r, row in enumerate(board):
+        for c, v in enumerate(row):
+            ax.add_patch(Circle((c, r), 0.38, fc=PIECE[int(v)], ec="none"))
+
+
+def activity_on_positions(panels, bench, path: Path) -> Path:
+    """Grid of panels (encoder x board): every neuron at its FlyWire position,
+    front view; neurons that spiked coloured by spike count."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import LinearSegmentedColormap
+    from brain import data as d
+
+    pos = d.load_positions().reindex(bench.conn.root_ids)
+    x = pos.pos_x.to_numpy() * d.VOXEL_NM[0] / 1000
+    y = pos.pos_y.to_numpy() * d.VOXEL_NM[1] / 1000
+    ok = ~np.isnan(x)
+    cmap = LinearSegmentedColormap.from_list("seq", ["#9ec5f2", "#2a78d6", "#0d2f63"])
+
+    encoders = list(dict.fromkeys(p[0] for p in panels))
+    n_cols = len(panels) // len(encoders)
+    fig, axes = plt.subplots(len(encoders), n_cols, figsize=(8 * n_cols, 4.6 * len(encoders)),
+                             dpi=150, facecolor=SURFACE, squeeze=False)
+    for k, (name, board, counts, res) in enumerate(panels):
+        ax = axes[k // n_cols][k % n_cols]
+        ax.set_facecolor(SURFACE)
+        ax.scatter(x[ok], y[ok], s=0.15, c="#d9d8d3", lw=0, rasterized=True)
+        inputs = np.zeros(len(x), bool); inputs[bench.enc[name].driven(board)] = True
+        act = (counts > 0) & ok & ~inputs
+        order = np.flatnonzero(act)[np.argsort(counts[act])]
+        ax.scatter(x[order], y[order], s=2 + 6 * np.sqrt(counts[order]) / np.sqrt(counts.max()),
+                   c=np.sqrt(counts[order]), cmap=cmap, lw=0, rasterized=True)
+        inp = inputs & ok
+        ax.scatter(x[inp], y[inp], s=2, c=INPUT, lw=0, rasterized=True)
+        ax.set_aspect("equal"); ax.invert_yaxis(); ax.axis("off")
+        ax.set_title(f"{ENCODER_TITLES.get(name, name)}: board {k % n_cols + 1}", loc="left",
+                     fontsize=11, color=INK)
+        ax.text(0, -0.02, f"{act.sum():,} non-input neurons spiked · {res.n_spikes:,} spikes in "
+                f"{res.duration_ms:.0f} ms · orange = stimulated inputs ({inp.sum():,})",
+                transform=ax.transAxes, fontsize=8, color=INK_2, va="top")
+        inset = ax.inset_axes([0.0, 0.70, 0.16, 0.28])
+        _draw_board(inset, board)
+    fig.suptitle("Same brain, two Connect Four positions: FlyWire v783 neurons at their real positions "
+                 "(front view), shaded by spike count", x=0.01, ha="left", fontsize=12, color=INK)
+    fig.tight_layout()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, facecolor=SURFACE)
+    plt.close(fig)
+    return path

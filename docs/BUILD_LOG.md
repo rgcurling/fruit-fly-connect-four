@@ -35,11 +35,11 @@ Append-only. Failures and surprises stay in. Times are local (America, Mac M3 / 
 - Clip: `Replay_2026-12-08_22-08-47-first-whole-brain-simulation.mkv` (last 2 min of screen, saved at 22:08:47).
 - Runtime mode, 150 ms simulated: **whole process 5.25 s** including loading the data and building all 15.1M connections. Peak memory 2.4 GB. I expected the build to take minutes; Brian2 connects from arrays in one vectorized step.
 
-## 2026-12-08 22:10 · M1: C++ standalone crashed (Brian2 bug), fixed
+## 2026-12-08 22:09 · M1: C++ standalone crashed (Brian2 bug), fixed
 
 - `neu.rfc[index_array] = 0*ms` raises `ValueError: truth value of an array is ambiguous` inside Brian2 2.11's `cpp_standalone` device (`variableview_set_with_index_array`). The toy test missed it because it had a single input neuron. Workaround: build the full refractory array in numpy and assign it whole.
 
-## 2026-12-08 22:12 · M1 results (`python -m brain.benchmark`)
+## 2026-12-08 22:09 · M1 results (`python -m brain.benchmark`)
 
 Apple M3, 8 cores, 16 GB. 150 ms simulated per run, 3 runs per stimulus, same built network.
 
@@ -59,3 +59,91 @@ Apple M3, 8 cores, 16 GB. 150 ms simulated per run, 3 runs per stimulus, same bu
 - **Surprise: olfactory drive saturates the antennal lobe.** The top 20 for olfactory50 are all antennal lobe local interneurons (lLN, il3LN, v2LN types) plus both APL neurons at 260-300 Hz, near the model's ceiling (refractory 2.2 ms + reset). The raster shows a recruitment wave from 20-120 ms, then a dense tonic block. Implication for M2: 50 ORNs at 150 Hz is far too strong for an olfactory encoder. We'll need lower rates and/or fewer inputs per cell, or the board will be "all smell, no information". Shiu et al. validated mostly gustatory and mechanosensory pathways, so olfactory behaviour here is untested territory.
 - Raster plots: `docs/figures/m1_raster_olfactory50.png`, `docs/figures/m1_raster_sugar.png`. Raw numbers: `docs/results/m1_benchmark_*.json`, `docs/results/m1_top20_*.json`.
 - Tests: 50 pass (45 original + 5 new simulator tests on hand-built networks).
+
+## 2026-12-08 22:14 · M2 start: two board encoders
+
+Both encoders give every (row, col, state) slot its own input, drive every cell in every state (so an empty board is not silence), and are exactly left-right symmetric: mirroring the board drives the hemisphere/eye-swapped input (tested on 50 random boards).
+
+- **Smell (`pn`)**: 72 bilateral glomerulus types (69 uniglomerular + 3 smallest multiglomerular). A cell on the left half of the board drives the left PN of its type, the mirror cell the right PN of the same type, the centre column both. One PN per type per side (the one with most output synapses) so every slot gets equal drive. First version used all PNs of the type: 1 to 11 neurons per slot, i.e. some cells "shouted" 11x louder. Type-to-slot assignment is a seeded random permutation; there is no natural order of smells.
+- **Vision (`visual`), first attempt failed**: R1-6 = empty, R7 = own, R8 = opponent, retinotopy from FlyWire positions. Two problems. (1) Independent row/column quantile bins on a curved sheet left some grid cells with 0 neurons for a state, so that state was invisible there. (2) Plotting the positions showed R7/R8 points scattered along the axons (lamina and medulla mixed): no usable retinotopic map. R1-6 form a clean lamina sheet.
+- **Vision, second version**: R1-6 only, 6x7 equal-count patches per eye (rows by dorsal-ventral quantile, then columns by quantile *within each row*), 92-97 neurons per patch per eye. The state is a **brightness code**: empty 0.25, fly's red piece 0.6, human's yellow piece 1.0 x base rate. Rationale: flies are nearly blind to red and yellow is bright in R1-6's range, so a fly would see yellow as brighter than red; empty lowest so pieces stand out. This is a modelling choice, not a measurement. The right eye sees the board mirrored in its own (mirrored) frame, which makes mirroring the board swap the eyes exactly. Trade-off vs. the smell encoder: states differ by *rate*, not by *which* neurons, so they're noisier to tell apart.
+- Also checked: my first mirror test failed both encoders, but the test was wrong (it compared neuron counts, and hemispheres have different numbers of neurons per type). Fixed the test, not the encoders.
+
+## 2026-12-08 22:20 · M2: SURPRISE: smell input sends the brain into a runaway state
+
+- Rate sweep, smell encoder, 20 random positions: at **every** input rate (10, 25, 50, 100 Hz) about **9,300-9,600 neurons fire** and the board signal (between-board distance / same-board noise) is **1.03-1.16**, i.e. the boards are barely distinguishable.
+- Timeline at 10 Hz (empty board): for the first ~35 ms the 48 driven PNs fire 12 spikes total, as expected. Then at ~40 ms the network **ignites**: ~6,600 spikes per 10 ms from then on, ~3,900 of 5,177 Kenyon cells active, and the input PNs themselves pushed to ~450 Hz by feedback. A dozen PN spikes are enough to tip it.
+- Tried: (B) normal 2.2 ms refractory for input neurons (the reference uses 0): still ignites, 7,650 active. (C) B + delete all 293,762 KC->KC connections: still ignites, 7,070 active. Higher input rates only make it ignite sooner (at 100 Hz within the first 30 ms); the plateau is the same ~12k spikes / 30 ms.
+- Interpretation: with Shiu et al.'s parameters, the olfactory system (antennal lobe, mushroom body, lateral horn) has a self-sustaining high-activity state that PN input switches on, and it erases what the input was. The model has no adaptation or homeostasis, so nothing turns it off within 150 ms. Shiu et al. validated gustatory and mechanosensory pathways; olfaction wasn't their test case. This explains M1's olfactory run (8,000 neurons). It is a property of the model, not of a real fly.
+- Consequence: the smell encoder, as is, cannot carry the board. Fixing it would mean changing the brain model (weaker synapses, inhibition or adaptation), which would break comparability with the published model. Holding that for now.
+
+## 2026-12-08 22:21 · M2: vision from the eye never reaches the brain
+
+- Rate sweep, `visual` (R1-6), 20 positions: no runaway and boards are clearly distinguishable (board signal 1.5 at 25 Hz up to **3.0 at 200 Hz**), but **0 descending neurons and 0 MBONs fire** at any rate. Every active neuron is in the optic lobe.
+- Traced it: R1-6 -> L1/L2/L3 (lamina) -> Tm1/Tm2/T1 and stops in the medulla, even at 400 Hz. The readout is 5-6 synapses further. Plausible reasons: early vision is graded (non-spiking) in real flies, which an LIF spiking model handles badly, and each R1-6 has only ~19 output synapses here.
+- So **neither of the plan's two options works as-is**: smell reaches the brain but erases the board (runaway); vision from the eye keeps the board but never reaches the brain.
+
+## 2026-12-08 22:24 · M2: option C, drive the optic lobe's *outputs* (visual projection neurons)
+
+- Quick test: driving 32-300 random LC/LPLC neurons (lobula columnar projection neurons: the optic lobe's feature detectors for small objects, looming etc., which project into the central brain) reaches **30-162 descending neurons** with no runaway, scaling smoothly with input. Still "the fly sees the board", one level up: we stimulate the neurons that report *what* the eye sees, rather than photoreceptors.
+- Problem: LC cell bodies sit in clusters, not in a map, so their positions say nothing about where they look.
+- **Connectome-derived retinotopy**: give eye-layer neurons sheet coordinates from their positions, then let every downstream visual neuron take the synapse-weighted mean coordinate of its inputs, iterated 8 times. The wiring tells us where each LC looks.
+  - Validation: propagated coordinates of medulla neurons vs their own (unused) positions: R^2 = 0.86-0.93 (Mi1, Tm1, Tm3, T4a). The map is real.
+  - **Surprise 1**: seeding from R1-6, the left eye's LCs and even Mi1 only got dorsal-half coordinates (pile-up at the midline). The left lamina's ventral half does not pass a map on in FlyWire. My guess: incomplete lamina in the FAFB volume. Not verified.
+  - **Surprise 2**: the two eyes are rotated relative to each other in the volume, so one shared PCA frame fit the left eye but tilted the right. Fixed with a per-eye PCA plus fixed sign conventions.
+  - Final: seed from the medulla's one-per-column neurons (Mi1, Mi4, Mi9, Tm1, Tm2, Tm3; ~4,750 per eye), propagate to all 4,114 LC/LPLC. Both eyes get matching full-field maps. The optic chiasm flips front-back between lamina and medulla, which flips board columns the same way in both eyes, so the mirror symmetry is unchanged.
+- Two state codes on the same 6x7 VPN patches:
+  - `vpn-brightness`: whole patch, rate 0.25 / 0.6 / 1.0 (as `visual`).
+  - `vpn-channels`: the 53 LC/LPLC types split into 3 families balanced by neuron count (17/18/18 types); empty / own / opponent each drive a different family in that cell's patch. States differ by *which feature detectors* fire. 9-16 neurons per patch per eye per state.
+- Decision: **input neurons now keep the normal 2.2 ms refractory period** (reference: 0). With 0 they can be driven by network feedback at hundreds of Hz (seen in the PN runaway). A Poisson kick during refractoriness still lands on v and fires right after, so no input is lost; only the max rate is capped (~450 Hz).
+
+Rate sweeps (20 positions, 10 same-board repeats; signal = between-board / same-board distance):
+
+| encoder | rate | active | saturating >200 Hz | DNs active | signal all | signal DNs |
+|---|---|---|---|---|---|---|
+| pn | 10-100 Hz | 9,300-9,600 | 113-202 | ~150 | 1.03-1.16 | 1.03-1.09 |
+| visual | 25-200 Hz | 29-1,256 | 0 | **0** | 1.5-3.0 | n/a |
+| vpn-brightness | 50 Hz | 1,472 | 1 | 181 | 1.60 | 1.53 |
+| vpn-brightness | 100 Hz | 2,177 | 8 | 200 | 1.98 | 1.75 |
+| vpn-channels | 50 Hz | 1,309 | 0 | 169 | 3.09 | 2.01 |
+| vpn-channels | 100 Hz | 1,781 | 6 | 187 | 4.18 | 2.68 |
+| vpn-channels | **150 Hz** | 2,058 | 19 | 192 | 5.16 | **3.40** |
+| vpn-channels | 200 Hz | 2,266 | 35 | 194 | 6.24 | 4.00 |
+
+- "Which neurons" beats "how fast" (channels > brightness at every rate). Signal keeps climbing with rate, partly because Poisson input is relatively less noisy at higher rates; saturation grows too. **Chose 150 Hz**: the published model's default stimulation rate, <1% of active neurons saturating, DN signal 3.4.
+
+> Correction (22:37): several headings above were written with estimated times, up to 26 min off. They are now corrected against file modification times and the OBS log; within-minute accuracy is not guaranteed.
+
+## 2026-12-08 22:34 · M2 results: 100 random positions per encoder
+
+`python -m brain.encoding_eval eval pn=50 visual=200 vpn-brightness=100 vpn-channels=150` (random legal unfinished positions, fly to move; 20 of them re-run with another seed for the noise floor). Distance = 1 - Pearson r of sqrt spike counts over all non-input neurons.
+
+| | smell `pn` 50 Hz | eye `visual` 200 Hz | `vpn-brightness` 100 Hz | **`vpn-channels` 150 Hz** |
+|---|---|---|---|---|
+| non-input neurons active | 7,876 (runaway) | 1,114 | 2,317 | 2,035 |
+| saturating (>200 Hz) | 150 | 0 | 10 | 15 |
+| descending neurons active | 138 | **0** | 203 | 188 |
+| MBONs active (of 96) | 66 | 0 | 7 | 7 |
+| distance between boards | 0.005 | 0.218 | 0.051 | 0.117 |
+| distance same board, other seed | 0.004 | 0.069 | 0.022 | 0.020 |
+| **board signal, all** | 1.09 | 3.15 | 2.33 | **5.78** |
+| **board signal, descending** | 1.02 | n/a | 1.86 | **4.06** |
+| board signal, MBONs | 1.20 | n/a | 1.33 | 1.80 |
+| same board + same seed = identical spikes | yes | yes | yes | yes |
+| wall-clock per 150 ms decision | 0.60 s | 0.54 s | 0.57 s | 0.56 s |
+
+**Done-when checks:** reproducible with a fixed seed (identical spike trains, all encoders), and different boards give measurably different activity: for `vpn-channels` the mean distance between boards is 5.8x the same-board noise floor (4.1x on descending neurons).
+
+**Mirror symmetry of the *brain's* response.** The input is exactly mirror-symmetric (tests). For the response, the first metric (raw activity by cell type x side) was inconclusive: a mirrored board's activity correlated better with the *unswapped* original (0.96) than the side-swapped one (0.90), because the shared baseline pattern dominates. Second try, on residuals (activity minus the 100-position mean), 20 boards (`python -m brain.encoding_eval mirror`):
+
+| residual correlation with mirror(board) | vpn-channels | visual |
+|---|---|---|
+| side-swapped board | 0.64 | 0.68 |
+| unswapped board | 0.68 | 0.91 |
+| unrelated board (chance) | 0.03 | -0.04 |
+
+The board-specific response does mirror (0.64, far above chance), but it matches the unswapped response equally well. **What the brain responds to most is the board's *content* (how many empty / own / opponent cells), which mirroring leaves unchanged, more than *where* things are.** Each eye sees the whole board, so composition dominates. Risk for M3: choosing a column needs the *where*. Measure position sensitivity of the readout first.
+
+**Recommendation: `vpn-channels` at 150 Hz.** Only encoder that (a) carries the board into the central brain and descending neurons and (b) doesn't trigger the runaway; best board signal everywhere. Story for the video: "the fly sees the board, and we plug the picture in where the eye hands it to the brain". Honest caveats: we skip the retina and early optic lobe (they don't pass a signal on in this model), and the empty / own / opponent families are an arbitrary split of LC types, not real colour vision.
+
+Figure (clip `2026-12-08_22-36-01-m2-board-activity-figure.mkv`): `docs/figures/m2_activity_two_boards.png`, 3 encoders x 2 boards at real neuron positions. Smell floods the central brain identically for both boards; the eye encoder stays inside the optic lobes; VPN input spreads through the central brain differently per board.
