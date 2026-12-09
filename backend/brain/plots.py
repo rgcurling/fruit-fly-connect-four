@@ -151,3 +151,69 @@ def activity_on_positions(panels, bench, path: Path) -> Path:
     fig.savefig(path, facecolor=SURFACE)
     plt.close(fig)
     return path
+
+
+# --- M3: what moves does the brain make? --------------------------------------
+
+def _binom_p(k: int, n: int, p: float) -> float:
+    """Two-sided exact binomial p-value (chance rate = mean over positions; approximate)."""
+    from math import comb
+    pk = [comb(n, i) * p ** i * (1 - p) ** (n - i) for i in range(n + 1)]
+    return min(1.0, sum(x for x in pk if x <= pk[k] + 1e-12))
+
+
+def m3_summary(res: dict, path: Path) -> Path:
+    """Left: columns chosen over N positions vs random. Right: behaviour rates vs chance."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(13, 5.2), dpi=160, facecolor=SURFACE,
+                                 gridspec_kw={"width_ratios": [1.15, 1]})
+    for ax in (a1, a2):
+        ax.set_facecolor(SURFACE)
+        for s in ("top", "right"):
+            ax.spines[s].set_visible(False)
+        for s in ("left", "bottom"):
+            ax.spines[s].set_color(GRID)
+        ax.tick_params(colors=INK_2)
+
+    cols = np.arange(len(res["column_counts"]))
+    a1.bar(cols, res["column_counts"], width=0.62, color=OTHER, label="Fly brain")
+    a1.scatter(cols, res["column_counts_random_expected"], marker="_", s=900, color=INK, lw=2,
+               label="Random legal move (expected)", zorder=3)
+    for c, v in zip(cols, res["column_counts"]):
+        a1.text(c, v + 1, str(v), ha="center", va="bottom", fontsize=9, color=INK_2)
+    a1.set_xticks(cols, [f"col {c}" for c in cols])
+    a1.set_ylabel("Times chosen", color=INK_2)
+    a1.set_title(f"Columns chosen over {res['positions']} random positions "
+                 f"({res['illegal_moves']} illegal)", loc="left", color=INK, fontsize=11)
+    a1.set_ylim(0, max(res["column_counts"]) * 1.25)
+    a1.legend(frameon=False, fontsize=9, labelcolor=INK_2, loc="upper left")
+
+    items = [("Same move, new random seed", res["consistency_other_seed"]),
+             ("Mirrored board -> mirrored move", res["mirror_equivariance"]),
+             ("Takes a winning move", res["take_win"]),
+             ("Blocks the opponent's win", res["block_loss"])]
+    y = np.arange(len(items))[::-1]
+    a2.barh(y, [100 * v["rate"] for _, v in items], height=0.55, color=OTHER, label="Fly brain")
+    a2.scatter([100 * v["chance"] for _, v in items], y, marker="|", s=500, color=INK, lw=2,
+               label="Random play", zorder=3)
+    for yy, (_, v) in zip(y, items):
+        a2.text(100 * max(v["rate"], v["chance"]) + 2, yy,
+                f"{100 * v['rate']:.0f}%  (random {100 * v['chance']:.0f}%, n={v['n']}, "
+                f"p={_binom_p(round(v['rate'] * v['n']), v['n'], v['chance']):.2g})",
+                va="center", fontsize=9, color=INK_2)
+    a2.set_yticks(y, [k for k, _ in items], color=INK)
+    a2.set_xlim(0, 115)
+    a2.set_xlabel("% of positions", color=INK_2)
+    a2.set_title("Behaviour vs chance", loc="left", color=INK, fontsize=11)
+    a2.legend(frameon=False, fontsize=9, labelcolor=INK_2, loc="upper center",
+              bbox_to_anchor=(0.4, -0.13), ncol=2)
+    fig.suptitle("M3: FlyWire v783 brain plays Connect Four (fixed wiring, no training)",
+                 x=0.01, ha="left", color=INK, fontsize=12)
+    fig.tight_layout()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, facecolor=SURFACE)
+    plt.close(fig)
+    return path

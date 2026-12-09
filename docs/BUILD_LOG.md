@@ -147,3 +147,47 @@ The board-specific response does mirror (0.64, far above chance), but it matches
 **Recommendation: `vpn-channels` at 150 Hz.** Only encoder that (a) carries the board into the central brain and descending neurons and (b) doesn't trigger the runaway; best board signal everywhere. Story for the video: "the fly sees the board, and we plug the picture in where the eye hands it to the brain". Honest caveats: we skip the retina and early optic lobe (they don't pass a signal on in this model), and the empty / own / opponent families are an arbitrary split of LC types, not real colour vision.
 
 Figure (clip `2026-12-08_22-36-01-m2-board-activity-figure.mkv`): `docs/figures/m2_activity_two_boards.png`, 3 encoders x 2 boards at real neuron positions. Smell floods the central brain identically for both boards; the eye encoder stays inside the optic lobes; VPN input spreads through the central brain differently per board.
+
+## 2026-12-08 22:39 · M3 start: does the readout layer even see *where* the pieces are?
+
+Checked on the M2 data before designing anything (100 positions, `vpn-channels` 150 Hz):
+- 272 descending neurons (DNs) fire on >=10% of positions, split evenly 135 left / 134 right / 3 midline, 149 cell types. Includes **DNa02**, a known steering DN for turning.
+- Cross-validated linear fit of each responsive DN's spikes: from piece *counts* only (2 features) median R^2 0.25; from pieces *per column* (14 features) 0.24. Knowing where the pieces are does not help predict DN activity beyond knowing how many there are.
+- There is a weak left-right signal: left-minus-right DN spikes vs left-minus-right piece count, r = 0.22.
+
+## 2026-12-08 22:41 · M3: decoder design
+
+- **Readout: descending neurons.** MBONs (the plan's other suggestion) barely respond to this input (7 of 96 active), DNs do (~190), and DNs are the brain's actual output to the body.
+- **7 mirror-paired groups.** The 149 responsive DN types are split into 4 sets by a greedy activity balance (set 3 gets half the per-side load because both its sides vote). Set k < 3: left-brain members vote for column k, right-brain members for column 6-k; set 3, both sides, column 3. With the mirror-symmetric encoder this means a mirror-symmetric brain would answer mirrored boards with mirrored moves. Which set gets which column is arbitrary. Group sizes 34-41 neurons.
+- **Each group is z-scored against its own baseline** (mean/SD over 100 reference positions, seed 2: not the M2 positions used to pick the pool, nor the M3 test positions). Without this the most active group would win every time, giving "always the same column" by construction instead of by anything the brain does. Baselines: 120-132 spikes per group per 150 ms; left groups (0-2) run slightly hotter than right (4-6), SD 12-23.
+- Column = argmax z over legal columns; ties by an RNG seeded from the board. `scores` = sigmoid(z), 0 for full columns. Simulation seed = hash of the board, so the same position always gives the same move (no flicker in the app).
+- `backend/brain/decoder_vpn_channels.json` stores groups (as FlyWire root IDs) and baselines. `backend/brain/policy.py` runs the loop; `backend/models/connectome.py` is `ConnectomeFlyModel(FlyModel)`, not yet wired into the app (M4).
+
+## 2026-12-08 22:43 · M3: THE FLY'S FIRST MOVES (clip `2026-12-08_22-43-47-m3-first-fly-moves.mkv`)
+
+- Empty board, app's deterministic seed: **column 0** (the far left edge).
+- Empty board, seeds 0-9: **3, 0, 0, 0, 0, 0, 0, 3, 0, 0**: column 0 eight times, column 3 twice.
+- A game vs a random human, first 10 fly moves: **0, 3, 5, 3, 3, 3, 1, 1, 1, 1**. Not stuck on one column; it changes with the board, with streaks.
+- Interpretation: on an empty board every cell drives the "empty" family identically, and group 0 (left-brain set 0) is most surprised by that. Not a strategy, a bias of the readout on one particular input.
+
+## 2026-12-08 22:48 · M3 results: 200 random positions (`python -m brain.decoding eval`)
+
+Test positions: seed 3 (not used to pick the readout pool or baselines). Chance = what a uniformly random legal move would score. p = two-sided exact binomial vs the mean chance rate (approximate, since chance differs per position).
+
+- **Legal moves: 200/200 (0 illegal).** Done-when condition met. Also covered by tests (full column never chosen, full board rejected).
+- **Speed:** 0.49 s per decision on average (max 0.70 s), ~3 s one-time setup.
+- **Column use** (fly vs ~29 each for random): 33, 20, 15, **58**, 36, 14, 24 (chi^2 = 48, p < 0.001). It strongly prefers the centre column and avoids 2 and 5. That looks like good Connect Four instinct (the centre is the best column) but it isn't: the centre group is the only one that pools DNs from *both* hemispheres, so its statistics differ from the one-sided groups even after z-scoring. A readout artefact, and I'll say so on camera.
+
+| behaviour (n = 50) | fly | random | p |
+|---|---|---|---|
+| same move when only the simulation seed changes | **50%** | 15% | 6e-9 |
+| mirrored board -> mirrored move | **26%** | 15% | 0.044 |
+| takes an available winning move | 12% | 18% | 0.36 |
+| blocks the opponent's winning move | 28% | 18% | 0.096 |
+
+- **What this says.** The board genuinely drives the choice (same board -> same move half the time, vs 15% by chance) and there's a weak but real mirror symmetry, so information flows from board to move through the real wiring. But there's **no tactical skill**: it doesn't take wins or block above chance. Expected for fixed, untrained wiring that has never seen Connect Four; nothing in the circuit knows what "four in a row" is.
+- Half the decisions change with the seed alone: the 150 ms Poisson input is noisy. The app uses a board-derived seed, so the same position always gets the same move, but that's a choice, not stability of the brain.
+- Figure: `docs/figures/m3_moves.png`. Raw: `docs/results/m3_decoding_eval.json`.
+- Tests: 79 pass (45 original + 34 brain), including the real model on 5 positions.
+
+**For M4/M5:** the "fixed wiring, no training" fly will likely play close to random in games (M5 will measure it, along with the shuffled-wiring control). M6 learning is where skill could come from, but the plan's KC->MBON learning circuit is nearly silent with this input (7/96 MBONs active); worth rethinking before M6.
