@@ -191,3 +191,23 @@ Test positions: seed 3 (not used to pick the readout pool or baselines). Chance 
 - Tests: 79 pass (45 original + 34 brain), including the real model on 5 positions.
 
 **For M4/M5:** the "fixed wiring, no training" fly will likely play close to random in games (M5 will measure it, along with the shuffled-wiring control). M6 learning is where skill could come from, but the plan's KC->MBON learning circuit is nearly silent with this input (7/96 MBONs active); worth rethinking before M6.
+
+## 2026-12-08 23:00 · M4: the real brain is in the app
+
+**What was built** (Ryan chose the plan's full version over keeping the old panel):
+- `FLY_MODEL=placeholder|connectome` selects the model at startup (default still `placeholder`). `connectome-shuffled` / `connectome-trained` fail with a clear "arrives in M5 / M6" error. A bad value fails fast at startup.
+- **API 0.2.0, additive only** (approved by Ryan): `MoveResponse.brain_activity`, null for the placeholder. For the connectome model, per display-atlas neuron that fired: spike count, first and last spike time, plus which neurons the board stimulated. No existing field changed.
+- **Display atlas** (`python -m brain.atlas`): 10,000 of 138,639 neurons at their FlyWire positions (front view), written to `frontend/public/brain/atlas.json` (126 KB), root IDs mirrored in `backend/brain/atlas_v783_10k.json`. Contents: 270 of the 272 readout DNs (2 have no position), 2,745 board-input neurons, every neuron that fired on >=10% of M2 positions, region-proportional random fill. By region: 6,284 optic, 3,148 central, 313 descending/motor, 255 other.
+- **Panel**: while the backend computes, the real brain is shown dim and still, labelled "SIMULATING 150 MS OF BRAIN ACTIVITY". No fake spikes. When the answer arrives, the actual 150 ms is replayed 16x slower with a sim-time clock: a neuron flashes at its first spike, stays lit until its last (brighter = more spikes), then keeps a faint afterglow; board-stimulated neurons green; at the end the descending neurons that voted for the chosen column glow red. The placeholder keeps its synthetic cloud and caveat, unchanged.
+- The model warms up at server start (brain ready ~3 s after launch); client request timeout raised 10 s -> 30 s for a cold first move.
+
+**Bug caught by running the real app (tests missed it):** Brian2 installs a SIGINT handler when imported, which Python only allows on the main thread. The warm-up thread crashed on import, and the first `/move` (FastAPI runs sync routes in worker threads) would have too. The tests passed only because pytest had already imported Brian2 on the main thread. Fix: import Brian2 on the main thread in the startup hook, then warm up in the background. Brian2's handler hands Ctrl+C to uvicorn's when no simulation is running, so shutdown still works.
+
+**Honesty fix:** my first panel caption read "3,016 of these 10,000 neurons fired", which suggests ~30% of the brain is active; really it's ~2% (3,134 of 138,639). The atlas over-samples neurons that usually fire. Caption now says "... of the 10,000 shown fired (view favours active neurons)", and the README says the same.
+
+**End-to-end check** (backend `FLY_MODEL=connectome` + `next dev`, headless Chrome via Playwright driving the real page): 4 human moves, 4 fly answers all from `connectome-flywire-v783` (columns 0, 4, 3, 3), ~3,050-3,280 neurons fired per move, ~3,000 lit in the view, zero console errors, chips land where the backend said. Placeholder mode re-checked the same way: unchanged, `brain_activity: null`.
+
+- Figures: `docs/figures/m4_panel_replay.png` (t = 29.5 ms into the replay), `m4_panel_after.png`, `m4_app_connectome.png` (whole app), `m4_panel_placeholder.png` (for comparison).
+- README: "What is real and what is a placeholder" table rewritten for both models, results so far, brain setup, API field, test count.
+- Tests: 85 pass (new: FLY_MODEL selection, placeholder `brain_activity` null, full `/move` through the real brain checked against the atlas). Frontend: `tsc` and `eslint` clean.
+- No clip: the end-to-end run was in a headless browser, so nothing was on screen. Best footage is Ryan playing it himself (`FLY_MODEL=connectome`).
