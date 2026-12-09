@@ -12,8 +12,12 @@ export const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
 ).replace(/\/$/, "");
 
-/** Abort a request that hangs so the UI never gets stuck on "thinking". */
-const REQUEST_TIMEOUT_MS = 10_000;
+/**
+ * Abort a request that hangs so the UI never gets stuck on "thinking".
+ * Generous because the connectome model's first move can wait for the brain
+ * to finish warming up on a freshly started backend (several seconds).
+ */
+const REQUEST_TIMEOUT_MS = 30_000;
 
 export class ApiError extends Error {
   readonly status: number | null;

@@ -31,12 +31,30 @@ export type GameStatus =
   | "draw"
   | "error";
 
-/** Telemetry for one fly "thought". Synthetic in this release. */
+/**
+ * Telemetry for one fly "thought". Synthetic for the placeholder model,
+ * counted from the simulation for the connectome model (check `model`).
+ */
 export interface Activity {
   neurons_fired: number;
   spikes: number;
   motor_spikes: number;
   sim_time_ms: number;
+}
+
+/**
+ * Which displayed neurons fired during one simulated decision (connectome
+ * models only). Indices refer to the static atlas at `/brain/atlas.json`.
+ */
+export interface BrainActivity {
+  atlas: string;
+  sim_time_ms: number;
+  neurons: number[];
+  spike_counts: number[];
+  first_spike_ms: number[];
+  last_spike_ms: number[];
+  /** Atlas indices the board stimulated. */
+  driven: number[];
 }
 
 /** Response body of `POST /move`. */
@@ -46,7 +64,29 @@ export interface MoveResponse {
   activity: Activity;
   model: string;
   notes: string;
+  /** Null for the placeholder model. Added in API 0.2.0 (additive). */
+  brain_activity?: BrainActivity | null;
 }
+
+/** The static display atlas: 10,000 real FlyWire neurons. */
+export interface BrainAtlas {
+  id: string;
+  source: string;
+  n_total: number;
+  regions: string[];
+  /** Width / height of the front view. */
+  aspect: number;
+  /** Quantised 0..1000, front view; y grows downward (ventral). */
+  x: number[];
+  y: number[];
+  region: number[];
+  /** Readout column (0..6) for decoder neurons, -1 otherwise. */
+  readout: number[];
+}
+
+/** True when the move came from a connectome simulation rather than the placeholder. */
+export const isConnectomeModel = (model: string | null | undefined): boolean =>
+  !!model && model.startsWith("connectome");
 
 export interface HealthResponse {
   status: string;
