@@ -14,6 +14,7 @@ from game.logic import FLY, get_legal_moves
 from brain import data, encoding
 from brain.sim import BrainSim, SimResult
 
+VARIANTS = ("real", "shuffled")  # shuffled = degree-preserving shuffle (brain/shuffle.py)
 ENCODER = "vpn-channels"
 RATE_HZ = 150.0
 DURATION_MS = 150.0
@@ -40,12 +41,26 @@ class ConnectomePolicy:
     """Builds the brain once (~3 s) and decides moves (~0.6 s each). Thread-safe."""
 
     def __init__(self, decoder=None, connectome: Optional[data.Connectome] = None,
-                 encoder_name: str = ENCODER, rate_hz: float = RATE_HZ) -> None:
-        from brain.decoding import Decoder
+                 encoder_name: str = ENCODER, rate_hz: float = RATE_HZ,
+                 variant: str = "real") -> None:
+        from brain.decoding import Decoder, decoder_file
 
-        self.conn = connectome or data.load_connectome()
-        self.encoder = encoding.build(encoder_name, self.conn, rate_hz)
-        self.decoder = decoder or Decoder.load(self.conn)
+        if variant not in VARIANTS:
+            raise ValueError(f"variant must be one of {VARIANTS}")
+        self.variant = variant
+        real = data.load_connectome()
+        if connectome is None:
+            if variant == "shuffled":
+                from brain.shuffle import load_shuffled
+                connectome = load_shuffled()
+            else:
+                connectome = real
+        self.conn = connectome
+        # Same input and readout neurons for every variant: they are chosen on
+        # (and the retinotopy is derived from) the real wiring, so the shuffled
+        # control differs only in the connections in between.
+        self.encoder = encoding.build(encoder_name, real, rate_hz)
+        self.decoder = decoder or Decoder.load(self.conn, decoder_file(variant))
         self.sim = BrainSim(self.conn.n_neurons, self.conn.pre, self.conn.post, self.conn.weight,
                             input_idx=self.encoder.pool, duration_ms=DURATION_MS, mode="runtime",
                             seed=0, input_refractory_ms=INPUT_REFRACTORY_MS)

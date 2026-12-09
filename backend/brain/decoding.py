@@ -38,6 +38,11 @@ from brain import data
 
 HERE = Path(__file__).resolve().parent
 DECODER_FILE = HERE / "decoder_vpn_channels.json"
+
+
+def decoder_file(variant: str = "real") -> Path:
+    """Same readout groups for every variant; baselines are measured per variant."""
+    return DECODER_FILE if variant == "real" else HERE / f"decoder_vpn_channels_{variant}.json"
 M2_COUNTS = HERE / "output" / "m2_counts_vpn-channels.npz"
 RESPONSIVE_FRACTION = 0.10
 SET_TARGET = (1.0, 1.0, 1.0, 0.5)  # set 3 counts both sides, so half the load per side
@@ -121,24 +126,32 @@ def cmd_build(args) -> None:
     from brain.encoding_eval import random_position
 
     conn = data.load_connectome()
-    ref = np.load(M2_COUNTS)["counts"].astype(float)
-    groups, meta = choose_groups(conn, ref)
-    print("group sizes", meta["group_sizes"], "| responsive DNs", meta["n_responsive"], flush=True)
+    if args.variant == "real":
+        ref = np.load(M2_COUNTS)["counts"].astype(float)
+        groups, meta = choose_groups(conn, ref)
+    else:  # keep the real readout groups; only re-measure baselines on this brain
+        real = Decoder.load(conn, DECODER_FILE)
+        groups, meta = real.groups, {k: v for k, v in real.meta.items() if not k.startswith("baseline")}
+        meta["variant"] = args.variant
+    print("group sizes", [len(g) for g in groups], flush=True)
     dec = Decoder(groups, np.zeros(COLS), np.ones(COLS), meta)
-    pol = ConnectomePolicy(decoder=dec)
+    pol = ConnectomePolicy(decoder=dec, variant=args.variant)
     rng = random.Random(2)  # baseline positions: not the M2 set (seed 1) or the M3 test set (seed 3)
-    G = []
+    G, act = [], []
     t = time.perf_counter()
     for k in range(args.boards):
         res, counts = pol.simulate(random_position(rng), seed=20_000 + k)
         G.append(dec.group_counts(counts))
+        act.append(res)
     G = np.array(G)
     dec.mu, dec.sd = G.mean(axis=0), G.std(axis=0, ddof=1)
     dec.meta.update({"baseline_positions": args.boards, "baseline_seed": 2,
                      "baseline_mu": dec.mu.round(2).tolist(), "baseline_sd": dec.sd.round(2).tolist()})
-    dec.save(DECODER_FILE, conn)
+    dec.save(decoder_file(args.variant), conn)
+    rates = [r.n_active for r in act]
+    print(f"activity on this brain: {np.mean(rates):.0f} neurons active per decision (min {min(rates)}, max {max(rates)})")
     print(f"baselines from {args.boards} positions in {time.perf_counter() - t:.0f}s: "
-          f"mu {dec.mu.round(1).tolist()} sd {dec.sd.round(1).tolist()} -> {DECODER_FILE.name}")
+          f"mu {dec.mu.round(1).tolist()} sd {dec.sd.round(1).tolist()} -> {decoder_file(args.variant).name}")
 
 
 def main() -> None:
@@ -146,6 +159,7 @@ def main() -> None:
     sp = ap.add_subparsers(dest="cmd", required=True)
     b = sp.add_parser("build")
     b.add_argument("--boards", type=int, default=100)
+    b.add_argument("--variant", choices=["real", "shuffled"], default="real")
     e = sp.add_parser("eval")
     e.add_argument("--positions", type=int, default=200)
     sp.add_parser("first")

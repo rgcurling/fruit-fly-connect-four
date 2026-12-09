@@ -160,12 +160,10 @@ def selected_model_name() -> str:
 def build_fly_model(name: str) -> FlyModel:
     if name == "placeholder":
         return PlaceholderFlyModel()
-    if name == "connectome":
+    if name in ("connectome", "connectome-shuffled"):
         from models.connectome import ConnectomeFlyModel  # heavy deps only when asked for
-        return ConnectomeFlyModel()
-    raise NotImplementedError(
-        f"FLY_MODEL={name} is not built yet (connectome-shuffled arrives in M5, "
-        "connectome-trained in M6)")
+        return ConnectomeFlyModel(variant="real" if name == "connectome" else "shuffled")
+    raise NotImplementedError(f"FLY_MODEL={name} is not built yet (connectome-trained arrives in M6)")
 
 
 def get_fly_model() -> FlyModel:

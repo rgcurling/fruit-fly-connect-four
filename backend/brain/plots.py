@@ -217,3 +217,75 @@ def m3_summary(res: dict, path: Path) -> Path:
     fig.savefig(path, facecolor=SURFACE)
     plt.close(fig)
     return path
+
+
+# --- M5: tournament ------------------------------------------------------------
+
+M5_ORDER = [("heuristic-vs-random", "Heuristic bot vs random"),
+            ("connectome-vs-random", "Real fly brain vs random"),
+            ("shuffled-vs-random", "Shuffled-wiring brain vs random"),
+            ("habit-vs-random", "Column habit only vs random"),
+            ("random-vs-random", "Random vs random"),
+            ("connectome-vs-heuristic", "Real fly brain vs heuristic bot")]
+
+
+def m5_results(rows: dict, path: Path) -> Path:
+    """Left: win rate with 95% CI per match-up. Right: how the subject's wins were made."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    items = [(k, lab) for k, lab in M5_ORDER if k in rows]
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(13.5, 5.4), dpi=160, facecolor=SURFACE,
+                                 gridspec_kw={"width_ratios": [1.35, 1]})
+    for ax in (a1, a2):
+        ax.set_facecolor(SURFACE)
+        for s in ("top", "right"):
+            ax.spines[s].set_visible(False)
+        for s in ("left", "bottom"):
+            ax.spines[s].set_color(GRID)
+        ax.tick_params(colors=INK_2)
+
+    y = np.arange(len(items))[::-1]
+    # neutral on the left so colour only means "line direction" (right panel)
+    hi = {"connectome-vs-random": INK_2, "shuffled-vs-random": INK_2}
+    for yy, (k, lab) in zip(y, items):
+        r = rows[k]
+        rate, (lo, up) = r["win"] / r["games"], r["win_ci95"]
+        a1.barh(yy, 100 * rate, height=0.6, color=hi.get(k, "#c9c7bf"))
+        a1.plot([100 * lo, 100 * up], [yy, yy], color=INK, lw=1.6, solid_capstyle="butt")
+        a1.text(100 * up + 2, yy, f"{r['win']}/{r['games']}", va="center", fontsize=9, color=INK_2)
+    a1.axvline(50, color=GRID, lw=1, zorder=0)
+    a1.set_yticks(y, [lab for _, lab in items], color=INK, fontsize=9.5)
+    a1.set_xlim(0, 112)
+    a1.set_xlabel("Win rate of the first-named player, % (bar = 95% CI)", color=INK_2)
+    real_shuf = rows.get("_connectome-vs-random_vs_shuffled-vs-random", {}).get("fisher_p")
+    real_rand = rows.get("_connectome-vs-random_vs_random-vs-random", {}).get("fisher_p")
+    a1.set_title(f"100 games each, half moving first. Real vs random baseline p = {real_rand:.2g}; "
+                 f"real vs shuffled p = {real_shuf:.2g}", loc="left", color=INK, fontsize=10)
+
+    keys = [k for k, _ in items if k not in ("connectome-vs-heuristic",)]
+    labs = [dict(M5_ORDER)[k].replace(" vs random", "") for k in keys]
+    yy2 = np.arange(len(keys))[::-1]
+    left = np.zeros(len(keys))
+    for kind, col in (("vertical", OTHER), ("horizontal", OUTPUT), ("diagonal", INPUT)):
+        vals = np.array([rows[k]["subject_wins_by_line"][kind] for k in keys])
+        a2.barh(yy2, vals, left=left, height=0.6, color=col, label=kind, edgecolor=SURFACE, lw=1.5)
+        left += vals
+    for yv, k in zip(yy2, keys):
+        rep = rows[k].get("repeats_own_previous_column")
+        a2.text(left[list(yy2).index(yv)] + 1.5, yv, f"repeats own column {100 * rep:.0f}%",
+                va="center", fontsize=8.5, color=INK_2)
+    a2.set_yticks(yy2, labs, color=INK, fontsize=9.5)
+    a2.set_xlim(0, 150)
+    a2.set_xlabel("Wins by line direction", color=INK_2)
+    a2.set_title("How they win (vs random)", loc="left", color=INK, fontsize=10)
+    a2.legend(frameon=False, fontsize=9, labelcolor=INK_2, loc="upper center",
+              bbox_to_anchor=(0.45, -0.13), ncol=3)
+    fig.suptitle("M5: the untrained FlyWire brain beats random play by stacking columns, "
+                 "and loses every game to a simple bot", x=0.01, ha="left", color=INK, fontsize=12)
+    fig.tight_layout()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, facecolor=SURFACE)
+    plt.close(fig)
+    return path

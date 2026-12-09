@@ -176,6 +176,7 @@ export default function BrainActivityPanel({
 }: BrainActivityPanelProps) {
   const thinking = phase === "thinking";
   const connectome = isConnectomeModel(model);
+  const shuffled = connectome && !!model?.includes("shuffled");
   const [atlas, setAtlas] = useState<BrainAtlas | null>(null);
 
   useEffect(() => {
@@ -308,15 +309,25 @@ export default function BrainActivityPanel({
         <h3 className="label-caps text-[10px] text-accent">How the fly plays</h3>
         {connectome ? (
           <>
-            <p className="mt-1.5 text-[12px] leading-relaxed text-dim">
-              Every move is a 150 ms simulation of the whole adult fruit-fly
-              brain: 138,639 spiking neurons wired exactly as in the FlyWire
-              connectome. The board stimulates the visual neurons that carry
-              what the eye sees into the brain; the column is read from
-              descending neurons, the brain&apos;s output to the body. The
-              wiring is fixed and untrained, so the fly does not know the rules
-              of Connect Four.
-            </p>
+            {shuffled ? (
+              <p className="mt-1.5 text-[12px] leading-relaxed text-dim">
+                <span className="text-accent">Control brain.</span> The same
+                138,639 neurons, inputs and readout as the real fly, but its
+                15.1M connections are randomly rewired: every neuron keeps how
+                many connections it has, not who they go to. Comparing it with
+                the real fly shows what the actual wiring contributes.
+              </p>
+            ) : (
+              <p className="mt-1.5 text-[12px] leading-relaxed text-dim">
+                Every move is a 150 ms simulation of the whole adult fruit-fly
+                brain: 138,639 spiking neurons wired exactly as in the FlyWire
+                connectome. The board stimulates the visual neurons that carry
+                what the eye sees into the brain; the column is read from
+                descending neurons, the brain&apos;s output to the body. The
+                wiring is fixed and untrained, so the fly does not know the
+                rules of Connect Four.
+              </p>
+            )}
             <p className="mt-2 font-mono text-[10px] text-muted">
               policy: {model} · numbers and spikes come from the simulation ·
               view shows 10,000 of 138,639 neurons at their real positions ·

@@ -26,11 +26,17 @@ def test_unknown_model_rejected(fresh_model):
         mp.get_fly_model()
 
 
-@pytest.mark.parametrize("name", ["connectome-shuffled", "connectome-trained"])
-def test_later_milestone_models_say_so(fresh_model, name):
-    fresh_model.setenv("FLY_MODEL", name)
-    with pytest.raises(NotImplementedError, match="M5|M6"):
+def test_trained_model_not_built_yet(fresh_model):
+    fresh_model.setenv("FLY_MODEL", "connectome-trained")
+    with pytest.raises(NotImplementedError, match="M6"):
         mp.get_fly_model()
+
+
+def test_shuffled_model_is_selectable_without_building(fresh_model):
+    pytest.importorskip("numpy")
+    fresh_model.setenv("FLY_MODEL", "connectome-shuffled")
+    m = mp.get_fly_model()  # cheap: the brain builds lazily
+    assert m.name == "connectome-shuffled-flywire-v783" and m.variant == "shuffled"
 
 
 def test_placeholder_move_has_no_brain_activity(fresh_model):

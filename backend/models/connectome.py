@@ -15,6 +15,14 @@ from game.logic import COLS, FLY, get_legal_moves
 from models.placeholder import ActivityTrace, PolicyOutput
 
 MODEL_NAME = "connectome-flywire-v783"
+SHUFFLED_NAME = "connectome-shuffled-flywire-v783"
+SHUFFLED_NOTES = (
+    "CONTROL: same simulation, encoder and readout as connectome-flywire-v783, but the brain's "
+    "15.1M connections are randomly rewired (degree-preserving shuffle, seed 783: every neuron keeps "
+    "its number of inputs and outputs and each connection keeps its synapse count and sign; only 0.6% "
+    "of real connections survive by chance). Readout baselines re-measured on this brain. Fixed "
+    "weights, no training. The fly's body animation is authored, not driven by these neurons."
+)
 NOTES = (
     "FlyWire v783 whole-brain leaky integrate-and-fire model (138,639 neurons, 15.1M connections; "
     "Shiu et al. 2024 parameters), fixed weights, no training. Input: the board drives LC/LPLC visual "
@@ -28,7 +36,10 @@ NOTES = (
 class ConnectomeFlyModel:
     name = MODEL_NAME
 
-    def __init__(self, policy=None) -> None:
+    def __init__(self, policy=None, variant: str = "real") -> None:
+        self.variant = variant
+        self.name = MODEL_NAME if variant == "real" else SHUFFLED_NAME
+        self._notes = NOTES if variant == "real" else SHUFFLED_NOTES
         self._policy = policy
         self._atlas = None
         self._init_lock = threading.Lock()
@@ -40,7 +51,7 @@ class ConnectomeFlyModel:
                 if self._policy is None:
                     from brain.atlas import AtlasMap
                     from brain.policy import ConnectomePolicy
-                    pol = ConnectomePolicy()
+                    pol = ConnectomePolicy(variant=self.variant)
                     self._atlas = AtlasMap(pol.conn)
                     self._policy = pol
         return self._policy
@@ -75,4 +86,4 @@ class ConnectomeFlyModel:
             brain = self._atlas.activity(d.result.spike_i, d.result.spike_t_ms, driven,
                                          d.result.duration_ms)
         return PolicyOutput(column=int(d.column), scores=scores[:COLS], activity=activity,
-                            model=self.name, notes=NOTES, brain_activity=brain)
+                            model=self.name, notes=self._notes, brain_activity=brain)

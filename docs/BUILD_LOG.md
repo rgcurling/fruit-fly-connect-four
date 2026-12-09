@@ -211,3 +211,49 @@ Test positions: seed 3 (not used to pick the readout pool or baselines). Chance 
 - README: "What is real and what is a placeholder" table rewritten for both models, results so far, brain setup, API field, test count.
 - Tests: 85 pass (new: FLY_MODEL selection, placeholder `brain_activity` null, full `/move` through the real brain checked against the atlas). Frontend: `tsc` and `eslint` clean.
 - No clip: the end-to-end run was in a headless browser, so nothing was on screen. Best footage is Ryan playing it himself (`FLY_MODEL=connectome`).
+
+## 2026-12-08 23:15 · M5: the shuffled-wiring control
+
+- `brain/shuffle.py`: degree-preserving shuffle (seed 783). Every connection keeps its sender, synapse count and sign (sign comes from the sender's neurotransmitter); only its target is reshuffled, so every neuron keeps exactly its number of inputs and outputs. Self-loops and duplicate pairs repaired. Result: 0 bad edges, **only 0.6% of real connections survive by chance**.
+- **Bug caught by my own check:** the first repair step swapped targets with random "partner" edges that could repeat or overlap the bad set, so some targets were copied and others lost, and in-degrees changed. Fixed by re-dealing targets *within* one set of distinct edges. Now verified: in- and out-degrees identical to the real brain.
+- Same input neurons, readout groups and simulation as the real fly (chosen on the real wiring); only the readout baselines are re-measured on the shuffled brain, so it isn't penalised for a different "normal" activity level.
+- **The real wiring routes the picture to the output far better** (same 15 boards):
+
+| | real | shuffled |
+|---|---|---|
+| central-brain neurons active | 1,483 | 669 |
+| descending neurons active | 188 | 46 |
+| spikes reaching descending neurons | 877 | 117 (7.5x fewer) |
+| board signal, whole brain | 6.2 | 3.2 |
+| board signal at descending neurons | 3.9 | 3.6 |
+
+- Selectable in the app as `FLY_MODEL=connectome-shuffled`; the panel labels it "Control brain" and says what was scrambled (my first version would have claimed it was "wired exactly as in FlyWire"; fixed before shipping).
+
+## 2026-12-09 00:31 · M5 results: 100-game tournaments (`python -m brain.tournament`)
+
+Three brain match-ups ran in parallel (~20-28 min each; ~4-6 s per game). Every game has its own seed; the subject moves first in half. CIs: Wilson 95%. p: two-sided Fisher exact on wins.
+
+| match-up (subject first) | W / D / L | win 95% CI | wins moving 1st / 2nd | wins by vertical / horizontal / diagonal | repeats own previous column |
+|---|---|---|---|---|---|
+| heuristic bot vs random | 100 / 0 / 0 | 96-100% | 50/50, 50/50 | 57 / 40 / 3 | 55% |
+| **real fly brain vs random** | **70 / 0 / 30** | **60-78%** | 35/50, 35/50 | **50** / 7 / 13 | **39%** |
+| shuffled brain vs random | 57 / 0 / 43 | 47-66% | 33/50, 24/50 | 54 / 1 / 2 | 42% |
+| column-habit-only vs random | 55 / 0 / 45 | 45-64% | 34/50, 21/50 | 32 / 16 / 7 | 18% |
+| random vs random | 51 / 0 / 49 | 41-61% | 29/50, 22/50 | 16 / 21 / 14 | 12% |
+| **real fly brain vs heuristic bot** | **0 / 0 / 100** | 0-4% | 0/50, 0/50 | n/a | 40% |
+
+- **Surprise: the untrained real fly beats random play 70% of the time** (vs 51% for a random player, p = 0.009), even though M3 showed no tactical skill.
+- **Why, part 1: it's not just its column preference.** New control `habit-vs-random`: a player that picks columns with exactly the fly's tournament frequencies (29% centre, 18% column 0, ...) but never looks at the board. It wins only 55% (fly vs habit p = 0.04).
+- **Why, part 2: it builds towers.** 50 of its 70 wins are vertical. It replays the column of its own previous move 39% of the time (random 12%, habit 18%). A random opponent rarely blocks a tower. So it does react to the board, to its own pieces specifically, but that's a reflex, not strategy.
+- **The tower habit is shared by the shuffled brain** (42% repeats, 54/57 wins vertical). So it most likely comes from how the board is fed in and read out (own pieces in a column change that column's input), not from the real wiring.
+- **Real vs shuffled: 70 vs 57 wins, p = 0.078.** The real wiring looks better, but 100 games per side can't settle it. ~300 per side would.
+- **Against a competent opponent it never wins:** 0/100 vs the heuristic bot (games last 9.2 moves on average: the bot blocks towers and wins fast).
+- Heuristic bot note: it went 100/100 here, but it's a one-ply lookahead and random play can fork it (it loses game 1 moving second in the unit test).
+- Figure: `docs/figures/m5_tournament.png`. Raw games: `docs/results/m5_*.json` (every move of every game). Summary: `docs/results/m5_summary.json`.
+
+## 2026-12-09 00:35 · M5: clips, including one that failed
+
+- **Failed:** I played the fly in a visible Chrome window while OBS recorded (23:25). The window opened *behind* Cursor (macOS doesn't raise a script-launched window), so OBS captured 97 s of the editor, with Ryan's account email in the sidebar. Not usable: `2026-12-08_23-25-46-claude-plays-the-real-fly-brain.mkv`.
+- **Fix:** record the page itself with Playwright's video capture (1920x1080, clean, no desktop or personal info), converted to MP4. Two more failures on the way: Playwright needed its own 1 MB ffmpeg build, and clicks timed out while the three tournaments saturated the CPU / video capture throttled frames (Playwright's "element is stable" check never settled; the page layout was verified stable, so I click after confirming the button is enabled).
+- `2026-12-09_00-35-35-claude-vs-real-fly-brain-game.mp4` (2 min): Claude vs the real fly, Claude wins in 6. Claude's moves come from a simple rule (win if possible, block if needed, else prefer the centre), not hand-picked.
+- `2026-12-09_00-39-56-claude-vs-shuffled-brain-game.mp4` (31 s): same vs the shuffled brain, which never blocks the centre tower and loses in 4. The panel shows "Control brain" and 56 motor spikes vs ~800 for the real fly.
