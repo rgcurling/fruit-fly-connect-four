@@ -1,0 +1,6 @@
+# Lint for real bugs (pyflakes + syntax errors), not style.
+line-length = 120
+extend-exclude = ["brain/output"]
+
+[lint]
+select = ["F", "E9"]

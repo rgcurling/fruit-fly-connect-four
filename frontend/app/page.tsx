@@ -17,13 +17,19 @@ export default function Home() {
   const reducedMotion = useReducedMotion();
   const game = useConnectFour({ embodied: webglSupported !== false });
   const [backendUp, setBackendUp] = useState<boolean | null>(null);
+  /** Which policy the backend runs, known before the first move. */
+  const [backendModel, setBackendModel] = useState<string | null>(null);
 
   // One health probe on load so a missing backend is visible before the first
   // move rather than after it.
   useEffect(() => {
     let cancelled = false;
     checkHealth()
-      .then(() => !cancelled && setBackendUp(true))
+      .then((health) => {
+        if (cancelled) return;
+        setBackendUp(true);
+        setBackendModel(health.model);
+      })
       .catch(() => !cancelled && setBackendUp(false));
     return () => {
       cancelled = true;
@@ -88,9 +94,10 @@ export default function Home() {
           <BrainActivityPanel
             phase={game.status === "fly-thinking" ? "thinking" : "idle"}
             activity={game.activity}
+            brainActivity={game.brainActivity}
             scores={game.scores}
             flyColumn={game.flyColumn}
-            model={game.model}
+            model={game.model ?? backendModel}
           />
         </div>
 

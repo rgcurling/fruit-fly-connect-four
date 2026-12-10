@@ -1,14 +1,24 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import ConnectomeCanvas from "@/components/ConnectomeCanvas";
-import { Activity, BrainPhase } from "@/lib/types";
+import RealConnectomeCanvas from "@/components/RealConnectomeCanvas";
+import { loadAtlas } from "@/lib/atlas";
+import {
+  Activity,
+  BrainActivity,
+  BrainAtlas,
+  BrainPhase,
+  isConnectomeModel,
+} from "@/lib/types";
 
 interface BrainActivityPanelProps {
   phase: BrainPhase;
   /** Telemetry from the most recent fly move, or null before the first one. */
   activity: Activity | null;
+  /** Real per-neuron spikes (connectome models only). */
+  brainActivity: BrainActivity | null;
   /** Per-column confidence from the last move, one entry per column. */
   scores: number[] | null;
   /** The column the fly actually played, highlighted in the list. */
@@ -22,6 +32,14 @@ const LEGEND: { label: string; color: string }[] = [
   { label: "central brain", color: "var(--color-central)" },
   { label: "sensory in (the board)", color: "var(--color-sensory)" },
   { label: "motor out (the move)", color: "var(--color-motor)" },
+];
+
+/** Legend for the real brain: these are FlyWire annotation classes. */
+const REAL_LEGEND: { label: string; color: string }[] = [
+  { label: "optic lobe", color: "var(--color-optic)" },
+  { label: "central brain", color: "var(--color-central)" },
+  { label: "stimulated by the board", color: "var(--color-sensory)" },
+  { label: "descending / motor (the move)", color: "var(--color-motor)" },
 ];
 
 const COUNT_UP_MS = 520;
@@ -151,11 +169,31 @@ function ScoreList({
 export default function BrainActivityPanel({
   phase,
   activity,
+  brainActivity,
   scores,
   flyColumn,
   model,
 }: BrainActivityPanelProps) {
   const thinking = phase === "thinking";
+  const connectome = isConnectomeModel(model);
+  const shuffled = connectome && !!model?.includes("shuffled");
+  const trained = connectome && !!model?.includes("trained");
+  const [atlas, setAtlas] = useState<BrainAtlas | null>(null);
+
+  useEffect(() => {
+    if (!connectome || atlas) return;
+    let cancelled = false;
+    loadAtlas()
+      .then((a) => !cancelled && setAtlas(a))
+      .catch(() => {
+        // No atlas: the panel still shows the real numbers, just no neuron view.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [connectome, atlas]);
+
+  const legend = connectome ? REAL_LEGEND : LEGEND;
 
   return (
     <section
@@ -189,7 +227,18 @@ export default function BrainActivityPanel({
 
       {/* Visualisation */}
       <div className="relative min-h-[260px] flex-1 bg-void sm:min-h-[320px]">
-        <ConnectomeCanvas phase={phase} />
+        {connectome ? (
+          atlas && (
+            <RealConnectomeCanvas
+              atlas={atlas}
+              activity={brainActivity}
+              phase={phase}
+              flyColumn={flyColumn}
+            />
+          )
+        ) : (
+          <ConnectomeCanvas phase={phase} />
+        )}
 
         {/* Scanline sweep while the fly computes. */}
         {thinking && (
@@ -202,13 +251,21 @@ export default function BrainActivityPanel({
         )}
 
         <div className="pointer-events-none absolute left-4 top-3 font-mono text-[10px] tracking-widest text-muted">
-          {thinking ? "SIMULATING" : "RESTING STATE"}
+          {thinking
+            ? connectome
+              ? "SIMULATING 150 MS OF BRAIN ACTIVITY"
+              : "SIMULATING"
+            : connectome
+              ? brainActivity
+                ? "REAL SPIKES FROM THE LAST MOVE"
+                : "FLYWIRE V783 \u00b7 10,000 OF 138,639 NEURONS"
+              : "RESTING STATE"}
         </div>
       </div>
 
       {/* Legend */}
       <div className="grid grid-cols-2 gap-x-3 gap-y-2 border-t border-edge/80 px-4 py-3">
-        {LEGEND.map((item) => (
+        {legend.map((item) => (
           <div key={item.label} className="flex items-center gap-2">
             <span
               className="h-2 w-2 shrink-0 rounded-full"
@@ -251,16 +308,60 @@ export default function BrainActivityPanel({
       {/* Honest description of what is actually running. */}
       <div className="border-t border-edge/80 px-4 py-3">
         <h3 className="label-caps text-[10px] text-accent">How the fly plays</h3>
-        <p className="mt-1.5 text-[12px] leading-relaxed text-dim">
-          For now, each legal move is evaluated by a lightweight placeholder
-          policy. The app is structured so this policy can later be replaced by
-          a model whose computation is constrained by fruit-fly connectome
-          topology.
-        </p>
-        <p className="mt-2 font-mono text-[10px] text-muted">
-          policy: {model ?? "placeholder-heuristic"} · activity values are
-          synthetic placeholders, not a connectome simulation
-        </p>
+        {connectome ? (
+          <>
+            {shuffled ? (
+              <p className="mt-1.5 text-[12px] leading-relaxed text-dim">
+                <span className="text-accent">Control brain.</span> The same
+                138,639 neurons, inputs and readout as the real fly, but its
+                15.1M connections are randomly rewired: every neuron keeps how
+                many connections it has, not who they go to. Comparing it with
+                the real fly shows what the actual wiring contributes.
+              </p>
+            ) : trained ? (
+              <p className="mt-1.5 text-[12px] leading-relaxed text-dim">
+                <span className="text-accent">Trained brain.</span> The same
+                150 ms simulation of all 138,639 FlyWire neurons, after
+                hundreds of practice games. After each game, the real synapses
+                that had helped pick its moves were strengthened if it won and
+                weakened if it lost, a dopamine-style reward rule. Only the
+                140,413 connections onto the column-picking descending neurons
+                can change (none added); the other 15 million are untouched.
+                No rules or tactics were programmed in, and none were learned:
+                it won a little more against random play (mostly when moving
+                first) but still never blocks reliably.
+              </p>
+            ) : (
+              <p className="mt-1.5 text-[12px] leading-relaxed text-dim">
+                Every move is a 150 ms simulation of the whole adult fruit-fly
+                brain: 138,639 spiking neurons wired exactly as in the FlyWire
+                connectome. The board stimulates the visual neurons that carry
+                what the eye sees into the brain; the column is read from
+                descending neurons, the brain&apos;s output to the body. The
+                wiring is fixed and untrained, so the fly does not know the
+                rules of Connect Four.
+              </p>
+            )}
+            <p className="mt-2 font-mono text-[10px] text-muted">
+              policy: {model} · numbers and spikes come from the simulation ·
+              view shows 10,000 of 138,639 neurons at their real positions ·
+              the body animation is authored, not driven by these neurons
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="mt-1.5 text-[12px] leading-relaxed text-dim">
+              For now, each legal move is evaluated by a lightweight placeholder
+              policy. The app is structured so this policy can later be replaced
+              by a model whose computation is constrained by fruit-fly
+              connectome topology.
+            </p>
+            <p className="mt-2 font-mono text-[10px] text-muted">
+              policy: {model ?? "placeholder-heuristic"} · activity values are
+              synthetic placeholders, not a connectome simulation
+            </p>
+          </>
+        )}
       </div>
     </section>
   );

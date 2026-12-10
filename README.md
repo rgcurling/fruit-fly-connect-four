@@ -1,15 +1,30 @@
 # Connect Four vs. a Fruit Fly
 
-> Can you outsmart a fruit-fly-inspired neural opponent?
+> Can you outsmart a fruit fly's brain?
 
-A playable Connect Four game against an opponent styled as a fruit fly, with a
-live connectome-style activity panel that lights up while the fly decides.
+A playable Connect Four game against a fruit fly, with a live panel showing the
+fly's brain activity while it decides.
 
-**Read this first:** there is no connectome in this version. The fly currently
-plays a hand-written heuristic, and the neuron/spike numbers in the activity
-panel are synthetic values generated from the board position. The point of this
-milestone is a complete, polished playable experience with a clean seam where a
-real model will drop in. The app says so in its own UI, and so does this README.
+**Read this first:** the fly can run on different "brains", chosen with the
+`FLY_MODEL` environment variable on the backend:
+
+- `FLY_MODEL=connectome`: every move is a 150 ms spiking simulation of the
+  **whole adult fruit-fly brain** (138,639 neurons, 15.1M connections, FlyWire
+  v783, model of Shiu et al. 2024). The neuron counts, spikes and the brain view
+  are real outputs of that simulation. The wiring is fixed and untrained: the fly
+  does not know the rules, and plays accordingly (see *Results*).
+- `FLY_MODEL=connectome-trained`: the same brain after 600 practice games, with
+  the strengths of the real synapses onto its decision neurons adjusted by a
+  reward rule. It learned a habit, not tactics (see *Results*).
+- `FLY_MODEL=connectome-shuffled`: a control brain with the same neurons but
+  randomly rewired connections.
+- `FLY_MODEL=placeholder` (the default): a hand-written heuristic with synthetic
+  activity numbers, kept for comparison. The UI says so.
+
+In both cases the fly's body animation is authored, not driven by neurons.
+The build is documented step by step, failures included, in
+[docs/BUILD_LOG.md](docs/BUILD_LOG.md); the plan is in
+[docs/CONNECTOME_PLAN.md](docs/CONNECTOME_PLAN.md).
 
 ![The game mid-turn: the fly is thinking and the connectome panel is lit up](docs/screenshot.png)
 
@@ -31,10 +46,12 @@ real model will drop in. The app says so in its own UI, and so does this README.
   backend answers, the fly carries one red chip to the chosen column, releases
   it into the board, returns to rest, and control returns to you. Input is
   blocked for the whole fly turn.
-- The right-hand panel animates a synthetic bilateral point cloud of about nine
-  thousand points: green sensory clusters fire first, activity spreads out to
-  the blue optic lobe shells and the amber central brain, then the red motor
-  column fires and everything settles.
+- The right-hand panel shows the fly's brain. With the connectome model it is
+  10,000 real FlyWire neurons at their real positions, replaying the move's
+  actual 150 ms of spikes 16x slower: board-stimulated visual neurons in green,
+  then the central brain, then the descending neurons that chose the column in
+  red. With the placeholder it is a synthetic, scripted point cloud (labelled
+  as such).
 - After each fly move the panel lists what the fly thought of every column,
   taken straight from the score vector the API returns.
 - Keyboard and screen-reader support: a 3D canvas cannot be tabbed through, so
@@ -44,16 +61,54 @@ real model will drop in. The app says so in its own UI, and so does this README.
 - If the browser cannot provide a WebGL context the game falls back to a flat
   CSS board rather than showing a dead panel.
 
-## What is a placeholder
+## What is real and what is a placeholder
 
-| Piece | Today | Next milestone |
+| Piece | `FLY_MODEL=connectome` | `FLY_MODEL=placeholder` (default) |
 |---|---|---|
-| Fly policy | Hand-written heuristic in `backend/game/bot.py` | Sparse network whose connectivity comes from a fruit-fly connectome |
-| `neurons_fired`, `spikes`, `motor_spikes`, `sim_time_ms` | Deterministic synthetic values derived from the board | Measurements from the actual network run |
-| Brain visualisation | Original synthetic point cloud, fly-brain-shaped | Node positions and edges from real connectome data |
+| Fly policy | Whole-brain leaky integrate-and-fire simulation of the FlyWire v783 connectome (fixed weights; `connectome-trained` adjusts only the synapses onto the readout). Board -> visual projection neurons (LC/LPLC) -> 150 ms -> 7 groups of descending neurons -> column | Hand-written heuristic in `backend/game/bot.py` |
+| `neurons_fired`, `spikes`, `motor_spikes`, `sim_time_ms` | Counted from the simulation (`motor_spikes` = spikes in the 7 readout groups) | Deterministic synthetic values derived from the board |
+| Brain visualisation | 10,000 of the 138,639 real neurons at their FlyWire positions (front view), replaying the actual spikes 16x slower. The 10,000 over-sample neurons that usually fire | Original synthetic point cloud, fly-brain-shaped |
+| Column scores | sigmoid of each readout group's activity relative to its baseline | Normalised heuristic scores |
+| Fly body animation | Authored | Authored |
 
-The API response schema will not change when those swaps happen. That is the
-whole design constraint of this milestone.
+`connectome-shuffled` runs the same pipeline on a degree-preserving shuffle of
+the wiring (every neuron keeps its number of connections; who connects to whom
+is randomised). `connectome-trained` changes only the strengths of the 140,413
+existing synapses onto the 270 readout neurons (sign kept, none added).
+
+### Results (details and every number in the build log)
+
+**Untrained (M3, M5)**
+
+- 0 illegal moves in 200 random positions; ~0.5 s per move on an Apple M3.
+- The board really drives the choice: with only the random seed changed, the fly
+  repeats its move 50% of the time (15% by chance).
+- No tactical skill: it takes an available win 12% of the time and blocks a
+  threatened loss 28% of the time, both near chance.
+- Yet it **beats a random player 70/100** (random vs random: 51), mostly by
+  stacking towers: 50 of its 70 wins are vertical. It **loses 100/100** to the
+  heuristic bot.
+- The real wiring routes the board to the readout ~7.5x more strongly than the
+  shuffled control (877 vs 117 readout spikes per move); the shuffled brain wins
+  57/100 vs random (real vs shuffled p = 0.08, not settled).
+
+**Trained (M6)**: reward-modulated three-factor rule (pre x post coincidence x
+game outcome, softmax policy gradient) on the synapses onto the readout.
+
+| 100-game tests | untrained | after training |
+|---|---|---|
+| real wiring vs random | 70 | 76 (600 games), 79 (+400 vs a tougher opponent); neither significant |
+| shuffled wiring vs random | 57 | **85** (p = 2e-5) |
+| real wiring vs heuristic bot | 0 | 0 |
+| real wiring blocks a threat (50 positions) | 14 | 7 (below chance) |
+
+- Training helped the real brain only when it moves first (35 -> 44 of 50), not
+  second (35 -> 32). In the app the human moves first.
+- **Verdict:** the rule sharpened a habit and taught no tactics. The scrambled
+  brain learned more because its readout started from weak noise; the real
+  wiring gave the fly instincts, not a learning advantage.
+- Not tried: learning in the mushroom body, the fly's own learning centre. Its
+  Kenyon cells stay silent under our visual input (0 of 5,177 fire).
 
 ### How the placeholder bot plays
 
@@ -122,8 +177,22 @@ backend/                      Python 3.13 + FastAPI
     logic.py                  Canonical rules. No framework imports.
     bot.py                    The placeholder heuristic policy
   models/
-    placeholder.py            FlyModel protocol + the placeholder implementation
-  tests/                      45 tests across rules, bot and API
+    base.py                   FlyModel protocol, PolicyOutput, ActivityTrace
+    placeholder.py            Heuristic policy with synthetic activity
+    connectome.py             ConnectomeFlyModel: the real brain behind the seam
+    registry.py               FLY_MODEL env var -> model
+  brain/                      Whole-brain simulation (heavy deps: requirements-brain.txt)
+    data.py                   FlyWire v783 graph + annotations loader, shared paths
+    sim.py                    Brian2 LIF network, built once, rerun per move
+    encoding.py               Board -> input neurons (and the encoders that failed)
+    decoding.py               Descending-neuron readout -> column
+    policy.py                 The full loop, thread-safe
+    plasticity.py             M6: the learnable synapses and the reward rule
+    shuffle.py                Degree-preserving rewiring (the control brain)
+    atlas.py                  The 10,000-neuron display atlas for the frontend
+    assets/                   Decoders, atlas IDs, trained weights (committed)
+    experiments/              One CLI per milestone (M1-M6) + figures and stats
+  tests/                      Rules, bot, API, models and the brain
 ```
 
 Two rules keep this tidy:
@@ -158,7 +227,8 @@ chosen column
 The frontend keeps these systems separate:
 
 - **Brain / decision:** the backend returns `column = 0..6`, score telemetry and
-  synthetic activity through the existing `/move` contract.
+  activity (simulated or synthetic, depending on `FLY_MODEL`) through the
+  existing `/move` contract.
 - **Body / animation:** `FlyActor` turns that column into
   `idle -> thinking -> pickup -> travel -> hover -> release -> return`.
 - **Game:** Connect Four rules and board state remain authoritative in the
@@ -217,7 +287,7 @@ model in `frontend/public/models/LICENSE-flybody.txt`.
 
 ### The seam for the real model
 
-`backend/models/placeholder.py` defines the contract:
+`backend/models/base.py` defines the contract:
 
 ```python
 class FlyModel(Protocol):
@@ -243,7 +313,7 @@ it from `get_fly_model()`. Nothing else moves.
 { "board": [[0,0,0,0,0,0,0], "... 6 rows total, row 0 is the top ..."] }
 ```
 
-Response:
+Response (placeholder model):
 
 ```json
 {
@@ -256,9 +326,16 @@ Response:
     "sim_time_ms": 185
   },
   "model": "placeholder-heuristic",
-  "notes": "Placeholder heuristic policy. Activity telemetry is synthetic ..."
+  "notes": "Placeholder heuristic policy. Activity telemetry is synthetic ...",
+  "brain_activity": null
 }
 ```
+
+API 0.2.0 added one optional field, `brain_activity`, and changed nothing else.
+For the connectome model it lists which neurons of the display atlas
+(`frontend/public/brain/atlas.json`) fired, with spike counts and first/last
+spike times, plus which ones the board stimulated. `model` and `notes` always
+say exactly what produced the move.
 
 Board values are `0` empty, `1` human, `-1` fly. Malformed boards (wrong shape,
 unknown values, pieces floating above a gap) return `422`; a finished game
@@ -281,6 +358,22 @@ uvicorn main:app --reload --port 8000
 ```
 
 Check it: `curl localhost:8000/health`
+
+#### The real brain (optional)
+
+```bash
+pip install -r requirements-brain.txt      # Brian2 etc.; needs Xcode command line tools on macOS
+# data (~135 MB, not committed) goes in <repo>/external/, see docs/BUILD_LOG.md (M1):
+#   external/Drosophila_brain_model/  (github.com/philshiu/Drosophila_brain_model, v783 files)
+#   external/flywire_annotations/Supplemental_file1_neuron_annotations.tsv
+FLY_MODEL=connectome uvicorn main:app --port 8000           # or connectome-trained / connectome-shuffled
+```
+
+The brain builds in the background at startup (a few seconds; the first run ever
+also compiles Brian2's Cython code, ~15 s). `/health` reports which model is loaded.
+`connectome-trained` loads `backend/brain/assets/trained/weights_real_main.npz`
+(committed); `FLY_TRAINED_WEIGHTS=<path.npz>` serves another saved brain. A full
+brain process uses ~2.5 GB of RAM.
 
 ### Frontend
 
@@ -305,7 +398,14 @@ backend if the frontend is not on `http://localhost:3000`.
 | Where | Command | What |
 |---|---|---|
 | `backend/` | `pytest` | Run the test-suite |
-| `backend/` | `uvicorn main:app --reload --port 8000` | Dev server |
+| `backend/` | `uvicorn main:app --reload --port 8000` | Dev server (placeholder fly) |
+| `backend/` | `FLY_MODEL=connectome uvicorn main:app --port 8000` | Dev server (real brain) |
+| `backend/` | `FLY_MODEL=connectome-trained uvicorn main:app --port 8000` | Dev server (trained brain) |
+| `backend/` | `python -m brain.experiments.benchmark` | M1 simulation benchmark |
+| `backend/` | `python -m brain.experiments.decoding_eval eval` | M3 move evaluation |
+| `backend/` | `python -m brain.experiments.tournament report` | M5 tournament table + figure |
+| `backend/` | `python -m brain.experiments.training report` | M6 learning-curve figure |
+| `backend/` | `ruff check .` | Lint (dev dependency) |
 | `frontend/` | `npm run dev` | Dev server |
 | `frontend/` | `npm run build` | Production build |
 | `frontend/` | `npm run lint` | ESLint |
@@ -317,16 +417,26 @@ backend if the frontend is not on `http://localhost:3000`.
 cd backend && pytest
 ```
 
-45 tests covering: horizontal, vertical and both diagonal wins; full-column
-rejection; legal-move detection; draw detection on an exhaustively-searched full
-board; board validation; the bot always returning a legal move across 40 random
-playouts; the bot taking an immediate win; the bot blocking an immediate human
-win; the score vector's shape and range; and the API's success, validation and
-conflict paths.
+The original 45 tests cover: horizontal, vertical and both diagonal wins;
+full-column rejection; legal-move detection; draw detection on an
+exhaustively-searched full board; board validation; the bot always returning a
+legal move across 40 random playouts; the bot taking an immediate win; the bot
+blocking an immediate human win; the score vector's shape and range; and the
+API's success, validation and conflict paths. The brain tests cover the
+simulator on hand-built networks, the encoders (state separation, exact mirror
+symmetry), the decoder, the shuffle and tournament statistics, the M6
+plasticity rule (sign kept, bounds, only readout inputs change, turn order in
+training games), `FLY_MODEL` selection, and a full `/move` through the real
+brain. Tests that need Brian2 or the FlyWire data skip cleanly without them.
 
 ---
 
 ## Roadmap
+
+> Original roadmap from the placeholder release. Items 1-3 are now done in a
+> different form than sketched here (a spiking whole-brain simulation instead of a
+> trained connectivity-masked network); the live plan is
+> [docs/CONNECTOME_PLAN.md](docs/CONNECTOME_PLAN.md).
 
 **1. Replace the heuristic with a connectome-derived model.** Load a
 *Drosophila* connectome, derive a sparse connectivity mask, and train a policy
@@ -342,7 +452,8 @@ vector rather than a scripted wave.
 canvas so the point cloud is the fly's brain rather than an evocation of it.
 The regions, colours and staging are already in place to receive them.
 
-**4. Comparison study.** Train three opponents on the same task and the same
+**4. Comparison study.** (Done in part: real vs degree-matched shuffled wiring,
+untrained and trained, M5-M6.) Train three opponents on the same task and the same
 budget, then measure them against each other:
 
 - real fly topology,
@@ -362,6 +473,35 @@ If a number on screen is synthetic, the UI says so. The claim "connectome-
 inspired" in the header is doing real work, and the panel underneath spells out
 what is and is not running. Please keep it that way as the model lands.
 
+## Credits and data
+
+- **Connectome:** FlyWire, public release v783. Dorkenwald et al., *Neuronal
+  wiring diagram of an adult brain*, Nature 2024
+  ([doi:10.1038/s41586-024-07558-y](https://doi.org/10.1038/s41586-024-07558-y));
+  synapses: Buhmann et al. 2021; neurotransmitters: Eckstein et al. 2024.
+- **Annotations** (cell types, positions): Schlegel et al., Nature 2024
+  ([doi:10.1038/s41586-024-07686-5](https://doi.org/10.1038/s41586-024-07686-5));
+  visual cell types: Matsliah et al., Nature 2024
+  ([doi:10.1038/s41586-024-07981-1](https://doi.org/10.1038/s41586-024-07981-1)),
+  via [flyconnectome/flywire_annotations](https://github.com/flyconnectome/flywire_annotations).
+- **Brain model:** Shiu et al., *A Drosophila computational brain model reveals
+  sensorimotor processing*, Nature 2024;
+  [philshiu/Drosophila_brain_model](https://github.com/philshiu/Drosophila_brain_model)
+  (MIT), simulated with [Brian2](https://briansimulator.org).
+- **Fly body model:** geometry derived from
+  [TuragaLab/flybody](https://github.com/TuragaLab/flybody) (Turaga Lab, HHMI
+  Janelia, with Google DeepMind), Apache 2.0, modified for the browser; see
+  `frontend/public/models/LICENSE-flybody.txt`.
+
+**Data licence, unresolved:** FlyWire's citation guidelines
+(flywire.ai/guidelines) state that its public release data is CC BY-NC 4.0
+(non-commercial), while the Zenodo record of the v783 connectivity files
+(doi:10.5281/zenodo.10676866) lists CC BY 4.0. No FlyWire data is committed to
+this repository (it is downloaded into `external/`), except derived files: neuron
+IDs and positions for the display atlas and the readout/trained-weight files
+under `backend/brain/assets/`. Check the terms with FlyWire before commercial use.
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
+Code: MIT. See [LICENSE](LICENSE). Data and third-party models: see *Credits and
+data* above.

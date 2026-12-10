@@ -7,6 +7,7 @@ import { checkWinner, createBoard, dropPiece, isDraw, winningLine } from "./game
 import {
   Activity,
   Board,
+  BrainActivity,
   Coord,
   FLY,
   GameStatus,
@@ -48,6 +49,8 @@ export interface ConnectFourState {
   lastMove: LastMove | null;
   winningCells: Coord[] | null;
   activity: Activity | null;
+  /** Real per-neuron spikes from the last decision (connectome models only). */
+  brainActivity: BrainActivity | null;
   scores: number[] | null;
   /** Column the fly picked last, highlighted in the score list. */
   flyColumn: number | null;
@@ -88,6 +91,7 @@ function initialState(): ConnectFourState {
     lastMove: null,
     winningCells: null,
     activity: null,
+    brainActivity: null,
     scores: null,
     flyColumn: null,
     model: null,
@@ -169,6 +173,7 @@ export function useConnectFour(
         const line = winningLine(drop.board);
         const shared = {
           activity: result.activity,
+          brainActivity: result.brain_activity ?? null,
           scores: result.scores,
           flyColumn: result.column,
           model: result.model,

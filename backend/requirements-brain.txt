@@ -1,0 +1,8 @@
+# Whole-brain simulation (backend/brain/). Install on top of requirements.txt:
+#   pip install -r requirements.txt -r requirements-brain.txt
+# Data files are not on PyPI: see docs/BUILD_LOG.md (M1) for where they come from.
+brian2>=2.11,<3          # tested 2.11.0 on Python 3.13; needs a C++ compiler (Xcode CLT)
+numpy>=2.0
+pandas>=2.2
+pyarrow>=15
+matplotlib>=3.9

@@ -2,6 +2,38 @@
 
 All notable changes to this project will be documented here.
 
+## [1.0.0] - 2026-12-09
+
+The fly is a whole-brain simulation of the FlyWire connectome. Full detail,
+including failures, in `docs/BUILD_LOG.md`.
+
+### Added
+- Whole-brain leaky integrate-and-fire simulation of FlyWire v783 (138,639
+  neurons, 15.1M connections; Shiu et al. 2024 model) in Brian2, built once and
+  rerun per move (~0.5 s). Reproduces the paper's sugar -> MN9 result.
+- Board encoder onto the LC/LPLC visual projection neurons (retinotopic, one
+  cell-type family per piece state) and a readout from 7 mirror-paired groups of
+  descending neurons (M2-M3).
+- `FLY_MODEL` = `placeholder` | `connectome` | `connectome-shuffled` |
+  `connectome-trained`. API 0.2.0 adds the optional `brain_activity` field.
+- Brain panel showing 10,000 real neurons at their FlyWire positions replaying
+  each move's actual spikes (M4).
+- Degree-preserving shuffled-wiring control and 100-game tournaments with
+  Wilson intervals and Fisher tests (M5).
+- Three-factor reward learning on the 140,413 synapses onto the readout neurons,
+  a curriculum trainer, tactics tests and rendered video footage (M6).
+
+### Results
+- Untrained: beats random play 70/100 (by stacking towers), 0/100 vs the bot.
+- Trained: real wiring 70 -> 76/79 vs random (not significant), shuffled
+  57 -> 85; still 0/100 vs the bot; blocks less than before. A habit, not tactics.
+
+### Changed
+- Backend split into `brain/` (runtime), `brain/experiments/` (milestone CLIs,
+  figures, stats) and `brain/assets/` (committed data); `models/` split into
+  `base`, `placeholder`, `connectome`, `registry`. Lint with ruff.
+
+
 ## [0.2.0] - 2026-09-16
 
 The board became a real-time 3D scene.

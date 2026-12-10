@@ -22,3 +22,16 @@ next-env.d.ts
 # OS / editor
 .DS_Store
 *.swp
+
+# local screen-recording helper (symlink to ~/channel/channel-tools)
+rec.sh
+
+# third-party data and code (downloaded, not vendored)
+external/
+# Brian2 C++ standalone build output
+backend/brain/output/
+# M6: keep only the final trained weights (weights_<variant>_main.npz); pilots and
+# per-checkpoint snapshots stay local (snapshots are used to film training progress)
+backend/brain/assets/trained/snapshots/
+backend/brain/assets/trained/*pilot*
+backend/brain/assets/trained/weights_real.npz

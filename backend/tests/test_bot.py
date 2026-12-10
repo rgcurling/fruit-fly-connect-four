@@ -9,7 +9,6 @@ import pytest
 from game.bot import HeuristicFlyBot, choose_move, normalized_scores, score_moves
 from game.logic import (
     COLS,
-    EMPTY,
     FLY,
     HUMAN,
     ROWS,
@@ -19,7 +18,8 @@ from game.logic import (
     get_legal_moves,
     is_terminal,
 )
-from models.placeholder import PlaceholderFlyModel, PolicyOutput
+from models.base import PolicyOutput
+from models.placeholder import PlaceholderFlyModel
 
 from tests.helpers import board_from_rows
 
