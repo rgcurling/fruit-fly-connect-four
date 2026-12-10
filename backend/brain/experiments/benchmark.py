@@ -1,8 +1,8 @@
 """M1 feasibility benchmark: one whole-brain LIF network, 150 ms per decision.
 
     cd backend
-    python -m brain.benchmark                   # both modes, report + raster
-    python -m brain.benchmark --mode runtime    # one mode only
+    python -m brain.experiments.benchmark                   # both modes, report + raster
+    python -m brain.experiments.benchmark --mode runtime    # one mode only
 
 Two stimuli are run on the *same* built network (only the Poisson rates change):
 
@@ -28,9 +28,7 @@ import numpy as np
 
 from brain import data
 
-OUT_DIR = Path(__file__).resolve().parent / "output"  # gitignored: spikes, C++ build
-RESULTS_DIR = data.REPO_ROOT / "docs" / "results"
-FIG_DIR = data.REPO_ROOT / "docs" / "figures"
+OUT_DIR, RESULTS_DIR, FIG_DIR = data.OUTPUT_DIR, data.RESULTS_DIR, data.FIGURES_DIR
 
 RATE_HZ = 150.0  # Shiu et al. default r_poi
 INPUT_SEED = 783
@@ -118,7 +116,7 @@ def main() -> None:
 
     for mode in modes:
         t = time.perf_counter()
-        subprocess.run([sys.executable, "-m", "brain.benchmark", "--worker", "--mode", mode,
+        subprocess.run([sys.executable, "-m", "brain.experiments.benchmark", "--worker", "--mode", mode,
                         "--duration-ms", str(args.duration_ms), "--repeats", str(args.repeats)],
                        check=True, cwd=Path(__file__).resolve().parents[1],
                        env={**os.environ, "PYTHONWARNINGS": "ignore"})
@@ -128,7 +126,7 @@ def main() -> None:
 
 
 def report(modes: list[str]) -> None:
-    from brain.plots import raster
+    from brain.experiments.plots import raster
 
     conn = data.load_connectome()
     ann = data.load_annotations()

@@ -6,7 +6,6 @@ import pytest
 
 from game.logic import (
     COLS,
-    EMPTY,
     FLY,
     HUMAN,
     ROWS,

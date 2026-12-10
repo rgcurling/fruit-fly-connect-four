@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import random
 import threading
+from pathlib import Path
 from dataclasses import dataclass
 from typing import List, Optional, Sequence
 
@@ -42,7 +44,7 @@ class ConnectomePolicy:
 
     def __init__(self, decoder=None, connectome: Optional[data.Connectome] = None,
                  encoder_name: str = ENCODER, rate_hz: float = RATE_HZ,
-                 variant: str = "real") -> None:
+                 variant: str = "real", trained: bool = False) -> None:
         from brain.decoding import Decoder, decoder_file
 
         if variant not in VARIANTS:
@@ -65,6 +67,14 @@ class ConnectomePolicy:
                             input_idx=self.encoder.pool, duration_ms=DURATION_MS, mode="runtime",
                             seed=0, input_refractory_ms=INPUT_REFRACTORY_MS)
         self._lock = threading.Lock()
+        self.trained_meta: Optional[dict] = None
+        if trained:  # M6: reapply the learned strengths of the synapses onto the readout
+            from brain.plasticity import Plasticity, weights_file
+            plastic = Plasticity(self.conn, self.decoder)
+            # FLY_TRAINED_WEIGHTS: serve another saved brain (e.g. a training snapshot, for filming)
+            path = os.getenv("FLY_TRAINED_WEIGHTS") or weights_file(variant)
+            self.trained_meta = plastic.load(Path(path))
+            self.sim.set_weights(plastic.idx, plastic.weights())
 
     def simulate(self, board, player: int = FLY, seed: Optional[int] = None):
         with self._lock:

@@ -19,7 +19,6 @@ from .logic import (
     FLY,
     HUMAN,
     ROWS,
-    Board,
     check_winner,
     drop_piece,
     find_drop_row,

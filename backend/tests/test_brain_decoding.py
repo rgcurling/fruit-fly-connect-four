@@ -69,7 +69,7 @@ def model():
 
 @needs_data
 def test_model_moves_are_legal_and_well_formed(model):
-    from brain.encoding_eval import random_position
+    from brain.experiments.positions import random_position
 
     rng = random.Random(11)
     for _ in range(5):

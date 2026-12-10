@@ -26,7 +26,7 @@ from game.logic import (
     is_draw,
     validate_board,
 )
-from models.placeholder import get_fly_model
+from models.registry import get_fly_model
 
 API_VERSION = "0.2.0"
 

@@ -15,6 +15,33 @@ BAND_ORDER = ["sensory", "ascending", "central", "optic", "visual_projection",
               "visual_centrifugal", "descending", "motor", "endocrine"]
 OUTPUT_CLASSES = {"descending", "motor"}
 
+
+def _pyplot():
+    """Headless matplotlib (figures are written to files, never shown)."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    return plt
+
+
+def _style_axes(*axes) -> None:
+    """House style: light surface, no top/right spines, recessive grid and ticks."""
+    for ax in axes:
+        ax.set_facecolor(SURFACE)
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+        for side in ("left", "bottom"):
+            ax.spines[side].set_color(GRID)
+        ax.tick_params(colors=INK_2)
+
+
+def _save(fig, path: Path) -> Path:
+    import matplotlib.pyplot as plt
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, facecolor=SURFACE)
+    plt.close(fig)
+    return path
+
 STIMULUS_TITLES = {
     "olfactory50": "50 olfactory receptor neurons driven at 150 Hz",
     "sugar": "20 sugar-taste neurons driven at 150 Hz (Shiu et al. set)",
@@ -22,9 +49,7 @@ STIMULUS_TITLES = {
 
 
 def raster(spikes: dict, conn, ann, path: Path, stimulus: str = "") -> Path:
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = _pyplot()
 
     i, t = spikes["i"], spikes["t"]
     inputs = set(int(x) for x in spikes["inputs"])
@@ -80,10 +105,7 @@ def raster(spikes: dict, conn, ann, path: Path, stimulus: str = "") -> Path:
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.09), ncol=3, frameon=False,
               fontsize=9, markerscale=6, labelcolor=INK_2)
     fig.tight_layout()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, facecolor=SURFACE)
-    plt.close(fig)
-    return path
+    return _save(fig, path)
 
 
 # --- M2: activity on real neuron positions -----------------------------------
@@ -109,9 +131,7 @@ def _draw_board(ax, board):
 def activity_on_positions(panels, bench, path: Path) -> Path:
     """Grid of panels (encoder x board): every neuron at its FlyWire position,
     front view; neurons that spiked coloured by spike count."""
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = _pyplot()
     from matplotlib.colors import LinearSegmentedColormap
     from brain import data as d
 
@@ -147,10 +167,7 @@ def activity_on_positions(panels, bench, path: Path) -> Path:
     fig.suptitle("Same brain, two Connect Four positions: FlyWire v783 neurons at their real positions "
                  "(front view), shaded by spike count", x=0.01, ha="left", fontsize=12, color=INK)
     fig.tight_layout()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, facecolor=SURFACE)
-    plt.close(fig)
-    return path
+    return _save(fig, path)
 
 
 # --- M3: what moves does the brain make? --------------------------------------
@@ -164,19 +181,11 @@ def _binom_p(k: int, n: int, p: float) -> float:
 
 def m3_summary(res: dict, path: Path) -> Path:
     """Left: columns chosen over N positions vs random. Right: behaviour rates vs chance."""
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = _pyplot()
 
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(13, 5.2), dpi=160, facecolor=SURFACE,
                                  gridspec_kw={"width_ratios": [1.15, 1]})
-    for ax in (a1, a2):
-        ax.set_facecolor(SURFACE)
-        for s in ("top", "right"):
-            ax.spines[s].set_visible(False)
-        for s in ("left", "bottom"):
-            ax.spines[s].set_color(GRID)
-        ax.tick_params(colors=INK_2)
+    _style_axes(a1, a2)
 
     cols = np.arange(len(res["column_counts"]))
     a1.bar(cols, res["column_counts"], width=0.62, color=OTHER, label="Fly brain")
@@ -213,10 +222,7 @@ def m3_summary(res: dict, path: Path) -> Path:
     fig.suptitle("M3: FlyWire v783 brain plays Connect Four (fixed wiring, no training)",
                  x=0.01, ha="left", color=INK, fontsize=12)
     fig.tight_layout()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, facecolor=SURFACE)
-    plt.close(fig)
-    return path
+    return _save(fig, path)
 
 
 # --- M5: tournament ------------------------------------------------------------
@@ -231,20 +237,12 @@ M5_ORDER = [("heuristic-vs-random", "Heuristic bot vs random"),
 
 def m5_results(rows: dict, path: Path) -> Path:
     """Left: win rate with 95% CI per match-up. Right: how the subject's wins were made."""
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = _pyplot()
 
     items = [(k, lab) for k, lab in M5_ORDER if k in rows]
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(13.5, 5.4), dpi=160, facecolor=SURFACE,
                                  gridspec_kw={"width_ratios": [1.35, 1]})
-    for ax in (a1, a2):
-        ax.set_facecolor(SURFACE)
-        for s in ("top", "right"):
-            ax.spines[s].set_visible(False)
-        for s in ("left", "bottom"):
-            ax.spines[s].set_color(GRID)
-        ax.tick_params(colors=INK_2)
+    _style_axes(a1, a2)
 
     y = np.arange(len(items))[::-1]
     # neutral on the left so colour only means "line direction" (right panel)
@@ -285,7 +283,50 @@ def m5_results(rows: dict, path: Path) -> Path:
     fig.suptitle("M5: the untrained FlyWire brain beats random play by stacking columns, "
                  "and loses every game to a simple bot", x=0.01, ha="left", color=INK, fontsize=12)
     fig.tight_layout()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, facecolor=SURFACE)
-    plt.close(fig)
-    return path
+    return _save(fig, path)
+
+
+def m6_learning(runs: dict, scales: dict, path: Path, title: str) -> Path:
+    """Left: greedy win rate vs random during training (95% CI band), real vs shuffled.
+    Right: distribution of the learned strength factors on the plastic synapses."""
+    plt = _pyplot()
+    from brain.experiments.stats import wilson
+
+    colors = {"real": OTHER, "shuffled": INPUT}
+    labels = {"real": "Real FlyWire wiring", "shuffled": "Shuffled wiring (control)"}
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(13.5, 5.2), dpi=160, facecolor=SURFACE,
+                                 gridspec_kw={"width_ratios": [1.4, 1]})
+    _style_axes(a1, a2)
+
+    for v, curve in runs.items():
+        x = np.array([c["after_games"] for c in curve])
+        k = np.array([c["wins"] for c in curve])
+        n = np.array([c["games"] for c in curve])
+        ci = np.array([wilson(int(a), int(b)) for a, b in zip(k, n)])
+        a1.fill_between(x, 100 * ci[:, 0], 100 * ci[:, 1], color=colors[v], alpha=0.12, lw=0)
+        a1.plot(x, 100 * k / n, color=colors[v], lw=2, marker="o", ms=8, mec=SURFACE, mew=2,
+                label=f"{labels[v]} ({n[0]} games per point)")
+        a1.annotate(f"{k[-1]}/{n[-1]}", (x[-1], 100 * k[-1] / n[-1]), textcoords="offset points",
+                    xytext=(8, 0), va="center", fontsize=9, color=INK_2)
+    a1.axhline(50, color=GRID, lw=1, zorder=0)
+    a1.set_ylim(0, 105)
+    a1.set_xlabel("Training games played", color=INK_2)
+    a1.set_ylabel("Wins vs random play, % (app readout, no exploration)", color=INK_2)
+    a1.set_title("Learning curve (band = 95% CI)", loc="left", color=INK, fontsize=10)
+    a1.legend(frameon=False, fontsize=9, labelcolor=INK_2, loc="lower right")
+
+    bins = np.linspace(0, 4, 81)
+    for v, s in scales.items():
+        moved = s[np.abs(s - 1) > 0.01]
+        a2.hist(moved, bins=bins, color=colors[v], alpha=0.55 if len(scales) > 1 else 0.9,
+                label=f"{labels[v]}: {len(moved):,} of {len(s):,} changed >1%")
+    a2.axvline(1, color=INK_2, lw=1, ls=(0, (3, 3)))
+    a2.set_yscale("log")
+    a2.set_ylim(0.7, 3e5)  # headroom so the legend clears the tallest bar
+    a2.set_xlabel("Learned strength x connectome synapse count (1 = unchanged)", color=INK_2)
+    a2.set_ylabel("Synapses onto readout neurons", color=INK_2)
+    a2.set_title("What changed: only these synapses, sign kept", loc="left", color=INK, fontsize=10)
+    a2.legend(frameon=False, fontsize=8.5, labelcolor=INK_2, loc="upper right")
+    fig.suptitle(title, x=0.01, ha="left", color=INK, fontsize=12)
+    fig.tight_layout()
+    return _save(fig, path)

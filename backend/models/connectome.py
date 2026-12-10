@@ -1,6 +1,6 @@
 """The fly's move comes from a whole-brain spiking simulation of the FlyWire connectome.
 
-Implements the :class:`~models.placeholder.FlyModel` seam. Heavy imports
+Implements the :class:`~models.base.FlyModel` seam. Heavy imports
 (Brian2, the 15M-connection graph) happen on the first ``predict`` call, which
 takes a few seconds; later calls take ~0.6 s. Requires
 ``requirements-brain.txt`` and the data described in ``docs/BUILD_LOG.md``.
@@ -12,10 +12,11 @@ import threading
 from typing import Optional, Sequence
 
 from game.logic import COLS, FLY, get_legal_moves
-from models.placeholder import ActivityTrace, PolicyOutput
+from models.base import ActivityTrace, PolicyOutput
 
 MODEL_NAME = "connectome-flywire-v783"
 SHUFFLED_NAME = "connectome-shuffled-flywire-v783"
+TRAINED_NAME = "connectome-trained-flywire-v783"
 SHUFFLED_NOTES = (
     "CONTROL: same simulation, encoder and readout as connectome-flywire-v783, but the brain's "
     "15.1M connections are randomly rewired (degree-preserving shuffle, seed 783: every neuron keeps "
@@ -32,14 +33,30 @@ NOTES = (
     "from this simulation. The fly's body animation is authored, not driven by these neurons."
 )
 
+TRAINED_NOTES = (
+    "FlyWire v783 whole-brain leaky integrate-and-fire model, same simulation, encoder and readout as "
+    "connectome-flywire-v783, after M6 training: the strengths of the existing synapses onto the 270 "
+    "readout descending neurons (140,413 connections; sign kept, nothing added or removed) were adjusted "
+    "by a reward-modulated three-factor rule (pre x post coincidence x game outcome) over {games} games "
+    "against {opponent} play. The other ~14.95M connections are unchanged. This is learning at the "
+    "brain's output synapses, not in a known fly learning centre. Result (100-game tests, M6): vs random "
+    "play 70 -> 76 wins (not significant); better moving first (35 -> 44 of 50) than second (35 -> 32); "
+    "still 0/100 vs the heuristic bot; blocks less often than before training. It sharpened a habit, it "
+    "did not learn tactics. The fly's body animation is authored, not driven by these neurons."
+)
+
 
 class ConnectomeFlyModel:
     name = MODEL_NAME
 
-    def __init__(self, policy=None, variant: str = "real") -> None:
+    def __init__(self, policy=None, variant: str = "real", trained: bool = False) -> None:
         self.variant = variant
-        self.name = MODEL_NAME if variant == "real" else SHUFFLED_NAME
-        self._notes = NOTES if variant == "real" else SHUFFLED_NOTES
+        self.trained = trained
+        if trained:
+            self.name, self._notes = TRAINED_NAME, TRAINED_NOTES
+        else:
+            self.name = MODEL_NAME if variant == "real" else SHUFFLED_NAME
+            self._notes = NOTES if variant == "real" else SHUFFLED_NOTES
         self._policy = policy
         self._atlas = None
         self._init_lock = threading.Lock()
@@ -51,7 +68,10 @@ class ConnectomeFlyModel:
                 if self._policy is None:
                     from brain.atlas import AtlasMap
                     from brain.policy import ConnectomePolicy
-                    pol = ConnectomePolicy(variant=self.variant)
+                    pol = ConnectomePolicy(variant=self.variant, trained=self.trained)
+                    if pol.trained_meta:
+                        m = pol.trained_meta
+                        self._notes = TRAINED_NOTES.format(games=m["games"], opponent=m["opponent"])
                     self._atlas = AtlasMap(pol.conn)
                     self._policy = pol
         return self._policy

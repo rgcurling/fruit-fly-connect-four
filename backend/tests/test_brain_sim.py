@@ -1,7 +1,7 @@
 """Tests for the whole-brain simulator on tiny hand-built networks.
 
 Skipped when the brain dependencies (requirements-brain.txt) are not installed.
-The full FlyWire network is exercised by ``python -m brain.benchmark``, not here.
+The full FlyWire network is exercised by ``python -m brain.experiments.benchmark``, not here.
 """
 
 import numpy as np

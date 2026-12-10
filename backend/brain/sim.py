@@ -156,6 +156,25 @@ class BrainSim:
         else:
             self.net.store("init")
 
+    def set_weights(self, idx: np.ndarray, weight: np.ndarray) -> None:
+        """Overwrite the weights (signed synapse-count units) of connections ``idx``.
+
+        Runtime mode only. Every run starts with ``restore("init")``, which would
+        undo a plain assignment, so the new weights are written into the stored
+        initial state itself.
+        """
+        from brian2 import mV
+
+        if self.mode != "runtime":
+            raise RuntimeError("set_weights needs runtime mode")
+        self.net.restore("init")
+        self.syn.w[np.asarray(idx, dtype=np.int64)] = np.asarray(weight, dtype=np.float64) * PARAMS["w_syn"] * mV
+        self.net.store("init")
+
+    def get_weights(self, idx: np.ndarray) -> np.ndarray:
+        from brian2 import mV
+        return np.asarray(self.syn.w[np.asarray(idx, dtype=np.int64)] / mV) / PARAMS["w_syn"]
+
     def run(self, rates_hz: Sequence[float] | float, seed: Optional[int] = None) -> SimResult:
         """Simulate ``duration_ms`` with the given Poisson rate per input neuron.
 

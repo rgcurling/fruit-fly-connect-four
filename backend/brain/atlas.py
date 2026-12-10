@@ -4,7 +4,7 @@
 
 * ``frontend/public/brain/atlas.json``: positions (front view, real FlyWire
   coordinates, quantised 0..1000), region, readout column per neuron.
-* ``backend/brain/atlas_v783_10k.json``: the root IDs in the same order, so the
+* ``backend/brain/assets/atlas_v783_10k.json``: the root IDs in the same order, so the
   backend can report spikes as atlas indices.
 
 Which 10,000 (of 138,639): every descending neuron the decoder reads, a
@@ -28,7 +28,7 @@ N_ATLAS = 10_000
 N_INPUT_SAMPLE = 1_500
 SEED = 783
 FRONTEND_FILE = data.REPO_ROOT / "frontend" / "public" / "brain" / "atlas.json"
-BACKEND_FILE = Path(__file__).resolve().parent / "atlas_v783_10k.json"
+BACKEND_FILE = data.ASSETS_DIR / "atlas_v783_10k.json"
 
 REGIONS = ["optic", "central", "other", "motor"]  # index = region code
 
@@ -60,7 +60,7 @@ def build() -> dict:
         readout[g] = col
 
     pool = encoding.build("vpn-channels", conn).pool
-    m2 = np.load(Path(__file__).resolve().parent / "output" / "m2_counts_vpn-channels.npz")["counts"]
+    m2 = np.load(data.OUTPUT_DIR / "m2_counts_vpn-channels.npz")["counts"]
     typical = np.flatnonzero(((m2 > 0).mean(axis=0) >= 0.10) & ok)
 
     chosen = set(int(i) for i in np.flatnonzero(readout >= 0))

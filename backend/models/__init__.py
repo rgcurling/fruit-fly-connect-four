@@ -1,21 +1,13 @@
-"""Fly "models": whatever currently decides the fly's move.
+"""Fly "models": whatever decides the fly's move.
 
-Today this is a heuristic. The :class:`FlyModel` protocol is the seam where a
-connectome-derived network will be dropped in later.
+    base.py         PolicyOutput / ActivityTrace / the FlyModel protocol
+    placeholder.py  heuristic bot with synthetic activity
+    connectome.py   whole-brain FlyWire simulation (needs requirements-brain.txt)
+    registry.py     FLY_MODEL env var -> model
 """
 
-from .placeholder import (
-    ActivityTrace,
-    FlyModel,
-    PlaceholderFlyModel,
-    PolicyOutput,
-    get_fly_model,
-)
+from .base import ActivityTrace, FlyModel, PolicyOutput
+from .placeholder import PlaceholderFlyModel
+from .registry import FLY_MODELS, get_fly_model
 
-__all__ = [
-    "ActivityTrace",
-    "FlyModel",
-    "PlaceholderFlyModel",
-    "PolicyOutput",
-    "get_fly_model",
-]
+__all__ = ["ActivityTrace", "FlyModel", "PlaceholderFlyModel", "PolicyOutput", "FLY_MODELS", "get_fly_model"]

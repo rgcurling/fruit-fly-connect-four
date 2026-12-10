@@ -4,7 +4,8 @@ import numpy as np
 import pytest
 
 from brain import data
-from brain.tournament import fisher_two_sided, make_player, play_game, wilson
+from brain.experiments.stats import fisher_two_sided, wilson
+from brain.experiments.tournament import make_player, play_game
 
 
 def tiny_connectome():

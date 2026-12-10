@@ -19,6 +19,11 @@ import numpy as np
 import pandas as pd
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+BRAIN_DIR = Path(__file__).resolve().parent
+ASSETS_DIR = BRAIN_DIR / "assets"          # committed: decoders, display atlas IDs, trained weights
+OUTPUT_DIR = BRAIN_DIR / "output"          # gitignored scratch: spike dumps, C++ builds, logs
+RESULTS_DIR = REPO_ROOT / "docs" / "results"  # committed experiment results (JSON)
+FIGURES_DIR = REPO_ROOT / "docs" / "figures"  # committed figures
 DATA_DIR = Path(os.getenv("FLYWIRE_DATA_DIR", REPO_ROOT / "external"))
 
 COMPLETENESS = DATA_DIR / "Drosophila_brain_model" / "Completeness_783.csv"

@@ -1,9 +1,9 @@
 """M2: evaluate board encoders on the whole-brain model.
 
     cd backend
-    python -m brain.encoding_eval sweep --encoder vpn-channels --rates 10 25 50 100
-    python -m brain.encoding_eval eval pn=50 visual=200 vpn-channels=50
-    python -m brain.encoding_eval figure vpn-channels=50
+    python -m brain.experiments.encoding_eval sweep --encoder vpn-channels --rates 10 25 50 100
+    python -m brain.experiments.encoding_eval eval pn=50 visual=200 vpn-channels=50
+    python -m brain.experiments.encoding_eval figure vpn-channels=50
 
 Distance metric: correlation distance (1 - Pearson r) between sqrt spike-count
 vectors over all *non-input* neurons (the inputs differ by construction, so they
@@ -19,38 +19,20 @@ import itertools
 import json
 import random
 import time
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from game.logic import FLY, HUMAN, check_winner, create_board, drop_piece, get_legal_moves
+from game.logic import FLY
 
 from brain import data, encoding
+from brain.experiments.positions import random_position
+from brain.policy import DURATION_MS, INPUT_REFRACTORY_MS
 from brain.sim import BrainSim
 
-OUT = Path(__file__).resolve().parent / "output"
-RESULTS = data.REPO_ROOT / "docs" / "results"
-FIGS = data.REPO_ROOT / "docs" / "figures"
-DURATION_MS = 150.0
+OUT, RESULTS, FIGS = data.OUTPUT_DIR, data.RESULTS_DIR, data.FIGURES_DIR
 
 
-def random_position(rng: random.Random, max_pieces: int = 35):
-    """A legal, unfinished position with the fly to move (human moved first)."""
-    while True:
-        n = rng.randrange(1, max_pieces + 1, 2)  # odd: fly to move
-        board, player, ok = create_board(), HUMAN, True
-        for _ in range(n):
-            board = drop_piece(board, rng.choice(get_legal_moves(board)), player)
-            player = -player
-            if check_winner(board) is not None:
-                ok = False
-                break
-        if ok and get_legal_moves(board):
-            return board
-
-
-INPUT_REFRACTORY_MS = 2.2  # inputs keep the normal refractory period (reference: 0); see build log M2
 
 
 class Bench:
@@ -231,7 +213,7 @@ def cmd_mirror(args):
 
 
 def cmd_figure(args):
-    from brain.plots import activity_on_positions
+    from brain.experiments.plots import activity_on_positions
     bench = Bench(args.rates)
     rng = random.Random(7)
     boards = [random_position(rng, 21) for _ in range(2)]

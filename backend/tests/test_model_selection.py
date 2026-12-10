@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-import models.placeholder as mp
+import models.registry as mp
 from game.logic import create_board, drop_piece, HUMAN
 
 
@@ -26,10 +26,11 @@ def test_unknown_model_rejected(fresh_model):
         mp.get_fly_model()
 
 
-def test_trained_model_not_built_yet(fresh_model):
+def test_trained_model_is_selectable_without_building(fresh_model):
+    pytest.importorskip("numpy")
     fresh_model.setenv("FLY_MODEL", "connectome-trained")
-    with pytest.raises(NotImplementedError, match="M6"):
-        mp.get_fly_model()
+    m = mp.get_fly_model()  # cheap: the brain (and its learned weights) load lazily
+    assert m.name == "connectome-trained-flywire-v783" and m.variant == "real" and m.trained
 
 
 def test_shuffled_model_is_selectable_without_building(fresh_model):

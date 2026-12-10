@@ -1,8 +1,8 @@
 """M5: how well does the fly brain play, and does the real wiring matter?
 
     cd backend
-    python -m brain.tournament run connectome-vs-random      # one match-up, 100 games
-    python -m brain.tournament report                         # table + figure from saved runs
+    python -m brain.experiments.tournament run connectome-vs-random      # one match-up, 100 games
+    python -m brain.experiments.tournament report                         # table + figure from saved runs
 
 Each match-up is 100 games: the subject moves first in games 0-49 and second in
 50-99. Every game has its own seed, so games differ even between (nearly)
@@ -16,16 +16,14 @@ import argparse
 import json
 import random
 import time
-from math import comb, sqrt
-from pathlib import Path
 
 from game.bot import choose_move as heuristic_move
 from game.logic import HUMAN, FLY, check_winner, drop_piece, create_board, get_legal_moves, board_is_full
 
 from brain import data
+from brain.experiments.stats import fisher_two_sided, wilson
 
-RESULTS = data.REPO_ROOT / "docs" / "results"
-FIGS = data.REPO_ROOT / "docs" / "figures"
+RESULTS, FIGS = data.RESULTS_DIR, data.FIGURES_DIR
 
 MATCHUPS = {  # name: (subject, opponent)
     "connectome-vs-random": ("connectome", "random"),
@@ -117,25 +115,6 @@ def run(name: str, games: int) -> dict:
     return out
 
 
-def wilson(k: int, n: int, z: float = 1.96):
-    if n == 0:
-        return (0.0, 0.0)
-    p = k / n
-    d = 1 + z * z / n
-    c = (p + z * z / (2 * n)) / d
-    h = z * sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
-    return (max(0.0, c - h), min(1.0, c + h))
-
-
-def fisher_two_sided(a: int, b: int, c: int, d: int) -> float:
-    """Exact test on the 2x2 table [[a, b], [c, d]]."""
-    n1, n2, k = a + b, c + d, a + c
-    pmf = lambda x: comb(n1, x) * comb(n2, k - x) / comb(n1 + n2, k)
-    lo, hi = max(0, k - n2), min(k, n1)
-    p0 = pmf(a)
-    return min(1.0, sum(pmf(x) for x in range(lo, hi + 1) if pmf(x) <= p0 * (1 + 1e-9)))
-
-
 def win_lines(rec) -> dict:
     """How the subject's wins were made: vertical / horizontal / diagonal."""
     from game.logic import winning_line
@@ -194,7 +173,7 @@ def report() -> dict:
     compare("shuffled-vs-random", "random-vs-random")
     (RESULTS / "m5_summary.json").write_text(json.dumps(rows, indent=2))
     print(json.dumps(rows, indent=1))
-    from brain.plots import m5_results
+    from brain.experiments.plots import m5_results
     print("figure ->", m5_results(rows, FIGS / "m5_tournament.png").relative_to(data.REPO_ROOT))
     return rows
 

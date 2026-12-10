@@ -12,7 +12,7 @@ import pytest
 pytest.importorskip("brian2")
 
 from brain import data, encoding  # noqa: E402
-from brain.encoding_eval import random_position  # noqa: E402
+from brain.experiments.positions import random_position  # noqa: E402
 from game.logic import COLS, FLY, ROWS, check_winner, count_pieces, create_board, get_legal_moves  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not data.CONNECTIVITY.exists(), reason="FlyWire data not downloaded")
