@@ -257,3 +257,75 @@ Three brain match-ups ran in parallel (~20-28 min each; ~4-6 s per game). Every 
 - **Fix:** record the page itself with Playwright's video capture (1920x1080, clean, no desktop or personal info), converted to MP4. Two more failures on the way: Playwright needed its own 1 MB ffmpeg build, and clicks timed out while the three tournaments saturated the CPU / video capture throttled frames (Playwright's "element is stable" check never settled; the page layout was verified stable, so I click after confirming the button is enabled).
 - `2026-12-09_00-35-35-claude-vs-real-fly-brain-game.mp4` (2 min): Claude vs the real fly, Claude wins in 6. Claude's moves come from a simple rule (win if possible, block if needed, else prefer the centre), not hand-picked.
 - `2026-12-09_00-39-56-claude-vs-shuffled-brain-game.mp4` (31 s): same vs the shuffled brain, which never blocks the centre tower and loses in 4. The panel shows "Control brain" and 56 motor spikes vs ~800 for the real fly.
+
+## 2026-12-09 19:05 · M6 design: why not the mushroom body (yet)
+
+- The plan's learning site is Kenyon cell → MBON. Measured under our board input: **0 of 5,177 Kenyon cells fire on any of 100 positions** (MBONs ~7 active, DANs ~5). The visual projection neurons we drive don't reach the mushroom body, so a KC→MBON rule would have nothing to learn from.
+- Chosen with Ryan (option A): learn on the **existing synapses onto the 270 readout descending neurons**, 140,413 connections (89,371 excitatory, 51,042 inhibitory). Honest framing: this is output-layer learning on real wiring, not a known fly learning site. Mushroom-body route (option B: a second input that reaches the KCs) is a stretch goal.
+- Rule: three-factor. Eligibility = pre spikes × post spikes per 150 ms decision, signed by the softmax policy gradient (+(1-p) for the chosen column's group, -p for the others), discounted 0.85 per move before the game's end, gated by (reward - running mean). Strength factor per connection in [0, 4] × the synapse count; sign never flips. Code: `backend/brain/learning.py`.
+- Sanity checks: rewriting the original weights reproduces the original spikes exactly; weight writes persist across runs (`BrainSim.set_weights` rewrites the stored initial state, because every run starts with `restore`). Sensitivity: +10% on one group's excitatory inputs moves that group's z by +1.75.
+
+## 2026-12-09 19:37 · M6 pilots, including a bug that faked learning
+
+- **Bug:** my first training loop never switched turns. When the fly moved first it played *every* piece and "won" in 4; when second, it never moved. Both pilots (η 0.05 and 0.15) showed exactly 50% training wins regardless of settings, which is how I caught it. Results discarded; regression test added (`test_training_game_alternates_turns`).
+- First fix to the rule: normalising each update by the single most-eligible synapse made learning timid (only 4,540 synapses moved >1% in 60 games; spike-count products are heavy-tailed). Now normalised by the 99th percentile, steps clipped at η. Exploration temperature 0.5 → 0.3.
+- **Corrected pilots, 100 training games each vs random**, then a greedy 100-game evaluation on the M5 game seeds (untrained: 70/100):
+  - η 0.05: **79/100**; 21,378 synapses changed >1%, 119 silenced.
+  - η 0.15: 77/100; 27,422 changed, 248 silenced.
+  - The 20-game checkpoints during the pilots dipped (16 → 13); the 100-game evaluation shows that was noise. Training-game win rate (with exploration) reached 96% for η 0.05.
+- Going with η 0.05 for the main runs: 600 games, real and shuffled in parallel, checkpoints every 100 games on 50 M5-seed games.
+
+## 2026-12-09 20:40 · Repo cleanup while M6 trains (no behaviour change)
+
+Commands in earlier entries used the old module paths; they moved:
+
+| old | new |
+|---|---|
+| `python -m brain.benchmark` | `python -m brain.experiments.benchmark` |
+| `python -m brain.encoding_eval …` | `python -m brain.experiments.encoding_eval …` |
+| `python -m brain.decoding build/eval/first` | `python -m brain.experiments.decoding_eval build/eval/first` |
+| `python -m brain.tournament …` | `python -m brain.experiments.tournament …` |
+| `brain/learning.py` (M6) | `brain/plasticity.py` (rule, used by the app) + `brain/experiments/training.py` (trainer, CLI) |
+| `brain/decoder_*.json`, `brain/atlas_v783_10k.json`, `brain/trained/` | `brain/assets/` |
+| `models/placeholder.py` (types + selection) | `models/base.py`, `models/registry.py` |
+
+- `brain/` is now the runtime library only; experiments, figures and stats live in `brain/experiments/`. Shared paths (`RESULTS_DIR`, `FIGURES_DIR`, `ASSETS_DIR`, `OUTPUT_DIR`) are defined once in `brain/data.py`; figure styling is shared helpers in `plots.py`.
+- Checks: 94 tests pass; `ruff check .` (pyflakes rules) clean, after removing unused imports and one unused variable; every module imports; the regenerated M5 figure is pixel-identical to the committed one.
+- The app now loads trained weights from `brain/assets/trained/weights_real_main.npz` directly (no copy step).
+
+## 2026-12-09 21:40 · M6 results: 600 training games each, real vs shuffled
+
+Training: 600 games vs random per brain (η 0.05, γ 0.85, τ 0.3), run in parallel 19:40-21:30 (paused ~25 min while the Mac slept; `caffeinate` from then on). Checkpoints every 100 games on 50 M5-seed games; final verdict on the full 100 M5 games, app readout (argmax, no exploration).
+
+| brain | untrained (M5) | trained, 600 games | p (Fisher) | synapses changed >1% | silenced | at 4× |
+|---|---|---|---|---|---|---|
+| real FlyWire wiring | 70/100 | **76/100** (CI 67-83%) | 0.43 | 32,736 of 140,413 | 428 | 50 |
+| shuffled wiring | 57/100 | **85/100** (CI 77-91%) | 2e-5 | 3,006 of 140,413 | 47 | 26 |
+| real, trained, vs heuristic bot | 0/100 | **0/100** | | | | |
+
+- **Learning works, but mostly on the scrambled brain.** Shuffled: 57 → 85, highly significant, by changing only ~3,000 synapses. Real: 70 → 76, within noise (the 100-game pilot reached 79, also n.s.). Trained shuffled vs trained real: 85 vs 76, p = 0.15.
+- Checkpoint curve (50 games): real 36, 37, 40, 39, 37, 37, 37; shuffled 30, 43, 44, 41, 44, 45, 43. The shuffled brain jumps within 100 games and plateaus; the real brain never moves much.
+- Interpretation (hypothesis, not tested yet): the trainable synapses sit at the output, so they learn to read whatever arrives. The shuffled brain's readout input is weak and mostly noise, so a few thousand re-weighted synapses make a big difference. The real brain's readout is dominated by strong, structured board-driven input (877 vs 117 DN spikes per move in M5) and a built-in tower habit, which this rule shifts but doesn't override. Against random play both end near the ceiling of a tower strategy (~80-85%).
+- Still loses every game to the one-ply bot: nothing in the training signal against random play rewards blocking.
+- Bug found while wrapping up: my module split left two `__main__` blocks in `training.py`, so every CLI command ran twice (harmless but slow; the final evals were stopped after their first pass). Fixed.
+- Figure: `docs/figures/m6_learning_main.png`. Weights: `backend/brain/assets/trained/weights_{real,shuffled}_main.npz`; snapshots every 100 games kept locally for filming.
+
+## 2026-12-09 23:12 · M6 final: tougher opponent, tactics test, verdict
+
+**Moving first vs second** (600-game brain, 50 M5-seed games each): moving first 35 → **44**/50, moving second 35 → **32**/50. Training only helped when the fly moves first. In the app the human always moves first, so the trained fly doesn't play better there; 8 recorded app games agreed (untrained won 3/4, trained 1/4 vs a seeded random "casual player").
+
+**Tougher-opponent curriculum** (continuing from the 600-game brains): 200 games vs `mixed:0.3` (heuristic move with p = 0.3, else random), then 200 vs `mixed:0.6`. New trainer options: `--init`, `--eval-opponent`, `--game-offset` (distinct training seeds per stage). Checkpoints vs `mixed:0.5` (50 games): real 24, 24, 24 | 24, 25, 25; shuffled flat at 22. Weights did move (real: 11,990 synapses changed >1% in stage 1, 3,759 in stage 2), so the rule ran; play didn't improve.
+
+**Final tests, real brain** (100 M5 games; tactics = the same 50 + 50 positions as M3, seeds 4/5):
+
+| real brain | vs random | vs heuristic bot | takes a win (chance ≈ 9/50) | blocks (chance ≈ 9/50) |
+|---|---|---|---|---|
+| untrained | 70 | 0 | 6/50 | 14/50 |
+| 600 games vs random | 76 | 0 | 7/50 | 8/50 |
+| + 400 vs tougher opponent | 79 | 0 | 7/50 | 7/50 |
+
+- No version is significantly better than untrained vs random (79 vs 70: p ≈ 0.19). Blocking fell 14 → 7 (p ≈ 0.14, n.s., now below chance). Never beats the bot.
+- **Verdict:** reward learning on the output synapses sharpened the fly's tower habit (helps vs random, mostly when moving first) and taught no tactics. The scrambled brain gained far more from the same rule (57 → 85) because its readout started from weak noise. The real wiring gave the fly instincts, not a learning advantage.
+- App: `FLY_MODEL=connectome-trained` serves the 600-game brain (`weights_real_main.npz`); its notes and the panel text state the results above. `FLY_TRAINED_WEIGHTS=<npz>` serves any other saved brain (used for filming).
+- Footage (rendered from data, `brain/experiments/footage.py`): learning-curve animation, one-move spike replay, real-vs-scrambled side by side, learned-change map. Learned changes were mostly *weakening*: total strength onto the readout 1,195,889 → 1,191,364 synapse-equivalents.
+- Not done: the mushroom-body route (KCs silent under our input). Left as future work.
