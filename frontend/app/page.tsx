@@ -40,14 +40,14 @@ export default function Home() {
 
   return (
     <>
-      <TopNav onNewGame={game.newGame} hasStarted={hasStarted} />
+      <TopNav onNewGame={game.newGame} hasStarted={hasStarted} model={game.model ?? backendModel} />
 
       {/* Status changes are announced without moving focus. */}
       <p aria-live="polite" className="sr-only">
         {announcement(game.status)}
       </p>
 
-      <main className="mx-auto flex w-full max-w-[1500px] flex-1 flex-col gap-4 px-4 py-4 sm:px-6 sm:py-6">
+      <main className="mx-auto flex w-full max-w-[1500px] flex-1 flex-col gap-4 px-4 py-4 sm:px-6 sm:py-6 lg:min-h-0">
         {backendUp === false && game.status !== "error" && (
           <div
             role="status"
@@ -61,8 +61,8 @@ export default function Home() {
           </div>
         )}
 
-        {/* Desktop: 60/40 split. Mobile: stacked. */}
-        <div className="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        {/* Desktop: 60/40 split, fitted to the window (so screen recordings never scroll). Mobile: stacked. */}
+        <div className="grid flex-1 grid-cols-1 gap-4 lg:min-h-0 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[minmax(0,1fr)]">
           <GamePanel
             board={game.board}
             status={game.status}
@@ -89,6 +89,7 @@ export default function Home() {
                   : null
             }
             reducedMotion={reducedMotion}
+            model={game.model ?? backendModel}
           />
 
           <BrainActivityPanel

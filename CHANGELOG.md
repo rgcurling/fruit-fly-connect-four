@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented here.
 
+## [1.0.1] - 2026-12-10
+
+### Fixed
+- The header and score bar still said "placeholder policy"; they now name the
+  model the backend reports (e.g. "trained FlyWire brain").
+- On desktop the page now fits the window, so the board and brain panel no
+  longer run off a 1080p screen once the fly's column scores appear.
+- The Next.js dev badge is hidden; page description updated.
+
 ## [1.0.0] - 2026-12-09
 
 The fly is a whole-brain simulation of the FlyWire connectome. Full detail,

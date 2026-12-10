@@ -17,7 +17,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Connect Four vs. a Fruit Fly",
   description:
-    "Can you outsmart a fruit-fly-inspired neural opponent? A Connect Four board, a placeholder heuristic fly, and a live connectome-style activity panel.",
+    "Play Connect Four against a simulation of a real fruit fly's brain wiring (FlyWire, 138,639 neurons), and watch its spikes after every move.",
 };
 
 export const viewport: Viewport = {
@@ -31,7 +31,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col lg:h-dvh">{children}</body>
     </html>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { policyLabel } from "@/lib/types";
 
 type SectionKey = "about" | "method" | "data";
 
@@ -37,9 +38,11 @@ interface TopNavProps {
   onNewGame: () => void;
   /** Label flips to NEW GAME once a game is under way. */
   hasStarted: boolean;
+  /** Model name reported by the backend; null until /health answers. */
+  model: string | null;
 }
 
-export default function TopNav({ onNewGame, hasStarted }: TopNavProps) {
+export default function TopNav({ onNewGame, hasStarted, model }: TopNavProps) {
   const [open, setOpen] = useState<SectionKey | null>(null);
   const active = SECTIONS.find((section) => section.key === open) ?? null;
 
@@ -52,12 +55,17 @@ export default function TopNav({ onNewGame, hasStarted }: TopNavProps) {
             Connect Four vs. a{" "}
             <span className="text-accent">Fruit Fly</span>
           </h1>
-          {/* The dataset named here is the target, not what is running. */}
+          {/* Names whichever model the backend reports it is running. */}
           <p className="text-[11px] text-muted">
-            placeholder policy{" "}
-            <span className="text-edge-bright">&middot;</span> male{" "}
-            <em className="not-italic text-dim">Drosophila</em> CNS connectome
-            next
+            {policyLabel(model)}
+            {model?.startsWith("connectome") && (
+              <>
+                {" "}
+                <span className="text-edge-bright">&middot;</span> 138,639
+                neurons of an adult{" "}
+                <em className="not-italic text-dim">Drosophila</em> brain
+              </>
+            )}
           </p>
         </div>
 

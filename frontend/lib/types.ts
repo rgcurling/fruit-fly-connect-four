@@ -88,6 +88,14 @@ export interface BrainAtlas {
 export const isConnectomeModel = (model: string | null | undefined): boolean =>
   !!model && model.startsWith("connectome");
 
+/** Short on-screen label for whichever fly model the backend is running. */
+export const policyLabel = (model: string | null | undefined): string => {
+  if (!isConnectomeModel(model)) return "placeholder policy";
+  if (model!.includes("trained")) return "trained FlyWire brain";
+  if (model!.includes("shuffled")) return "scrambled FlyWire wiring";
+  return "real FlyWire fly brain";
+};
+
 export interface HealthResponse {
   status: string;
   version: string;

@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Hide the Next.js dev badge so it never appears in screen recordings.
+  devIndicators: false,
 };
 
 export default nextConfig;

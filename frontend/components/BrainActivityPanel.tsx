@@ -226,7 +226,7 @@ export default function BrainActivityPanel({
       </header>
 
       {/* Visualisation */}
-      <div className="relative min-h-[260px] flex-1 bg-void sm:min-h-[320px]">
+      <div className="relative min-h-[260px] flex-1 bg-void sm:min-h-[320px] lg:min-h-[180px]">
         {connectome ? (
           atlas && (
             <RealConnectomeCanvas
@@ -264,7 +264,7 @@ export default function BrainActivityPanel({
       </div>
 
       {/* Legend */}
-      <div className="grid grid-cols-2 gap-x-3 gap-y-2 border-t border-edge/80 px-4 py-3">
+      <div className="grid shrink-0 grid-cols-2 gap-x-3 gap-y-2 border-t border-edge/80 px-4 py-3">
         {legend.map((item) => (
           <div key={item.label} className="flex items-center gap-2">
             <span
@@ -280,7 +280,7 @@ export default function BrainActivityPanel({
       </div>
 
       {/* Stats: one row, number above label, as on an instrument panel. */}
-      <div className="grid grid-cols-2 divide-x divide-y divide-edge/70 border-t border-edge/80 sm:grid-cols-4 sm:divide-y-0">
+      <div className="grid shrink-0 grid-cols-2 divide-x divide-y divide-edge/70 border-t border-edge/80 sm:grid-cols-4 sm:divide-y-0">
         <Stat
           label="Neurons fired"
           value={activity?.neurons_fired ?? null}
@@ -301,12 +301,12 @@ export default function BrainActivityPanel({
       </div>
 
       {/* What the fly thought of each column. */}
-      <div className="border-t border-edge/80">
+      <div className="shrink-0 border-t border-edge/80">
         <ScoreList scores={scores} flyColumn={flyColumn} />
       </div>
 
       {/* Honest description of what is actually running. */}
-      <div className="border-t border-edge/80 px-4 py-3">
+      <div className="min-h-0 shrink overflow-y-auto border-t border-edge/80 px-4 py-3">
         <h3 className="label-caps text-[10px] text-accent">How the fly plays</h3>
         {connectome ? (
           <>

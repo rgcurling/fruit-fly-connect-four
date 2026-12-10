@@ -4,7 +4,7 @@ import GameScene from "@/components/GameScene";
 import { FlyMotorRequest } from "@/components/FlyActor/flyStates";
 import StatusBar from "@/components/StatusBar";
 import { STATUS } from "@/lib/status";
-import { Board, Coord, GameStatus, SessionScore } from "@/lib/types";
+import { Board, Coord, GameStatus, SessionScore, policyLabel } from "@/lib/types";
 
 interface GamePanelProps {
   board: Board;
@@ -22,6 +22,7 @@ interface GamePanelProps {
   onFlyRelease: (column: number) => void;
   flyOutcome: "win" | "lose" | null;
   reducedMotion: boolean;
+  model: string | null;
 }
 
 function ScoreChip({
@@ -109,6 +110,7 @@ export default function GamePanel({
   onFlyRelease,
   flyOutcome,
   reducedMotion,
+  model,
 }: GamePanelProps) {
   const thinking = status === "fly-thinking";
   const presentation = STATUS[status];
@@ -128,7 +130,7 @@ export default function GamePanel({
           <ScoreChip label="Fly" value={session.fly} tone="text-chip-fly" />
           <ScoreChip label="Draws" value={session.draws} tone="text-dim" />
           <span className="label-caps hidden text-[9px] text-muted lg:inline">
-            placeholder policy
+            {policyLabel(model)}
           </span>
         </div>
       </header>
