@@ -366,11 +366,14 @@ pip install -r requirements-brain.txt      # Brian2 etc.; needs Xcode command li
 # data (~135 MB, not committed) goes in <repo>/external/, see docs/BUILD_LOG.md (M1):
 #   external/Drosophila_brain_model/  (github.com/philshiu/Drosophila_brain_model, v783 files)
 #   external/flywire_annotations/Supplemental_file1_neuron_annotations.tsv
-FLY_MODEL=connectome uvicorn main:app --port 8000
+FLY_MODEL=connectome uvicorn main:app --port 8000           # or connectome-trained / connectome-shuffled
 ```
 
 The brain builds in the background at startup (a few seconds; the first run ever
 also compiles Brian2's Cython code, ~15 s). `/health` reports which model is loaded.
+`connectome-trained` loads `backend/brain/assets/trained/weights_real_main.npz`
+(committed); `FLY_TRAINED_WEIGHTS=<path.npz>` serves another saved brain. A full
+brain process uses ~2.5 GB of RAM.
 
 ### Frontend
 

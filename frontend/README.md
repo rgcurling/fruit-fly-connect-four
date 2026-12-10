@@ -13,4 +13,7 @@ npx tsc --noEmit
 ```
 
 The fly's move comes from the FastAPI backend, which must be running on
-`http://localhost:8000` (or wherever `NEXT_PUBLIC_API_URL` points).
+`http://localhost:8000` (or wherever `NEXT_PUBLIC_API_URL` points). Which
+"brain" answers is chosen on the backend with `FLY_MODEL` (see the root README);
+the brain panel switches between the real-neuron view (connectome models) and the
+synthetic one (placeholder) automatically.
