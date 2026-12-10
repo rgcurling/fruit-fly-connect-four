@@ -1,0 +1,1 @@
+{"weights": "weights_shuffled_main.npz", "variant": "shuffled", "train_meta": {"variant": "shuffled", "opponent": "random", "games": 600, "eta": 0.05, "gamma": 0.85, "tau": 0.3, "baseline_alpha": 0.05, "scale_max": 4.0, "plastic_connections": 140413, "connectome": "v783-shuffled-783"}, "opponent": "random", "games": 100, "wins": 85, "draws": 0, "wall_s": 408}

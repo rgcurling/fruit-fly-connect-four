@@ -1,0 +1,1 @@
+{"weights": "weights_real_main.npz", "variant": "real", "train_meta": {"variant": "real", "opponent": "random", "games": 600, "eta": 0.05, "gamma": 0.85, "tau": 0.3, "baseline_alpha": 0.05, "scale_max": 4.0, "plastic_connections": 140413, "connectome": "v783"}, "opponent": "heuristic", "games": 100, "wins": 0, "draws": 0, "wall_s": 300}
