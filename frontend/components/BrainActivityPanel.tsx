@@ -177,6 +177,7 @@ export default function BrainActivityPanel({
   const thinking = phase === "thinking";
   const connectome = isConnectomeModel(model);
   const shuffled = connectome && !!model?.includes("shuffled");
+  const trained = connectome && !!model?.includes("trained");
   const [atlas, setAtlas] = useState<BrainAtlas | null>(null);
 
   useEffect(() => {
@@ -316,6 +317,19 @@ export default function BrainActivityPanel({
                 15.1M connections are randomly rewired: every neuron keeps how
                 many connections it has, not who they go to. Comparing it with
                 the real fly shows what the actual wiring contributes.
+              </p>
+            ) : trained ? (
+              <p className="mt-1.5 text-[12px] leading-relaxed text-dim">
+                <span className="text-accent">Trained brain.</span> The same
+                150 ms simulation of all 138,639 FlyWire neurons, after
+                hundreds of practice games. After each game, the real synapses
+                that had helped pick its moves were strengthened if it won and
+                weakened if it lost, a dopamine-style reward rule. Only the
+                140,413 connections onto the column-picking descending neurons
+                can change (none added); the other 15 million are untouched.
+                No rules or tactics were programmed in, and none were learned:
+                it won a little more against random play (mostly when moving
+                first) but still never blocks reliably.
               </p>
             ) : (
               <p className="mt-1.5 text-[12px] leading-relaxed text-dim">
